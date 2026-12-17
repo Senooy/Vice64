@@ -1,0 +1,10 @@
+LIBRARY sm64.dll
+EXPORTS
+sm64_global_init
+sm64_global_terminate
+sm64_static_surfaces_load
+sm64_mario_create
+sm64_mario_delete
+sm64_mario_tick
+sm64_set_mario_position
+sm64_set_mario_action

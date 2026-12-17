@@ -1,0 +1,38 @@
+# Build outputs & binaries
+build/
+*.obj
+*.exp
+*.lib
+*.pdb
+*.ilk
+*.asi
+*.dll
+*.exe
+*.zip
+*.log
+
+# Local SM64 ROM & runtime data (NEVER commit copyrighted ROMs!)
+Vice64/
+*.z64
+*.v64
+*.n64
+*.rom
+
+# Legacy pre-0.9.0 monolithic prototype files kept locally
+/native.cpp
+/rig.h
+/scene.h
+/d3d12_hook.h
+/audio.h
+/peach_rom.h
+/probe.h
+/shared.h
+/mod.cpp
+/view.cpp
+/bridge.rs
+/build.cmd
+/check.cmd
+/install-motion.ps1
+/install-native.ps1
+/test-launch.cmd
+/undo-template.ps1
