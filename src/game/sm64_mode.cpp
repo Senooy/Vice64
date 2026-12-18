@@ -10,6 +10,104 @@
 
 namespace v64::game {
 
+namespace {
+float wrapPi(float a) {
+    while (a > kPi) a -= 2.0f * kPi;
+    while (a < -kPi) a += 2.0f * kPi;
+    return a;
+}
+
+bool findBowserGrabTarget(const Inv& inv, G::World& world, H player, H partnerPed,
+                          const DoorTracker& doors, V foot, float faceAngle,
+                          H& outEnt, GrabKind& outKind, V& outPos, float& outDist) {
+    outEnt = {};
+    outKind = GrabKind::Ped;
+    outPos = {};
+    outDist = 1e9f;
+
+    const V fwd = {sinf(faceAngle), -cosf(faceAngle), 0.0f};
+    const V right = {-fwd.y, fwd.x, 0.0f};
+    float bestScore = 1e9f;
+
+    auto consider = [&](H cand, bool allowFarVeh) {
+        if (!cand.valid() || G::handles_equal(cand, player)) return;
+        if (partnerPed.valid() && G::handles_equal(cand, partnerPed)) return;
+        G::Entity ce(inv, cand);
+        if (!ce.exists()) return;
+        const bool isPed = inv.call<bool>(N::ENTITY::IS_ENTITY_A_PED, cand);
+        const bool isVeh = !isPed && inv.call<bool>(N::ENTITY::IS_ENTITY_A_VEHICLE, cand);
+        const bool isObj = !isPed && !isVeh && inv.call<bool>(N::ENTITY::IS_ENTITY_AN_OBJECT, cand);
+        if (!isPed && !isVeh && !isObj) return;
+        if (isObj) {
+            if (doors.isAnyDoorEntity(inv, cand)) return;
+            if (inv.call<bool>(N::ENTITY::IS_ENTITY_STATIC, cand)) return;
+        }
+        const V cp = v(ce.coords());
+        if (!cp.ok()) return;
+        const V delta = cp - foot;
+        const float dist = sqrtf(delta.x * delta.x + delta.y * delta.y);
+        const float maxDist = isVeh ? (allowFarVeh ? 4.2f : 3.6f) : 3.2f;
+        if (dist > maxDist || fabsf(delta.z) > 2.4f) return;
+
+        const V dirH = (dist > 0.05f) ? V{delta.x / dist, delta.y / dist, 0.0f} : fwd;
+        const float align = dirH.dot(fwd); // +1 straight ahead, -1 behind
+        float score = dist - align * 0.85f + (isObj ? 0.45f : 0.0f);
+        if (score < bestScore) {
+            bestScore = score;
+            outEnt = cand;
+            outKind = isPed ? GrabKind::Ped : (isVeh ? GrabKind::Vehicle : GrabKind::Object);
+            outPos = cp;
+            outDist = dist;
+        }
+    };
+
+    // 1. Front fan (5 rays x 2 heights, 3.3m) for instant responsive targeting
+    static constexpr float kFanAngles[5] = {0.0f, -0.42f, 0.42f, -0.88f, 0.88f};
+    for (float ang : kFanAngles) {
+        const float c = cosf(ang), s = sinf(ang);
+        const V d = fwd * c + right * s;
+        for (float hz : {0.65f, 1.08f}) {
+            const V from = foot + V{0, 0, hz};
+            auto r = world.raycast(w(from), w(from + d * 3.35f), 2 | 4 | 16, player, 4);
+            if (r && r->hit && r->entity.valid()) {
+                consider(r->entity, false);
+            }
+        }
+    }
+
+    // 2. 360-degree fallback ring (2.4m) so nearby entities right next to Mario always grab cleanly
+    if (!outEnt.valid()) {
+        for (int i = 0; i < 8; ++i) {
+            const V d = {kDir8[i][0], kDir8[i][1], 0.0f};
+            const V from = foot + V{0, 0, 0.80f};
+            auto r = world.raycast(w(from), w(from + d * 2.45f), 2 | 4 | 16, player, 4);
+            if (r && r->hit && r->entity.valid()) {
+                consider(r->entity, false);
+            }
+        }
+    }
+
+    // 3. Closest vehicle fallback (handles bikes/low cars whose hitbox sits below/above rays)
+    H nearVeh = inv.call<H>(N::VEHICLE::GET_CLOSEST_VEHICLE, w(foot), 3.8f, uint64_t(0), 127);
+    if (nearVeh.valid()) consider(nearVeh, true);
+
+    return outEnt.valid();
+}
+} // namespace
+
+void OnFootState::cancelBowserGrab(const Inv& inv) {
+    if (bowserGrab.target.valid() &&
+        (bowserGrab.phase == GrabPhase::Grabbing || bowserGrab.phase == GrabPhase::Holding)) {
+        G::Entity te(inv, bowserGrab.target);
+        if (te.exists()) {
+            te.set_entity_collision(true, true, false);
+            te.set_has_gravity(true);
+            te.set_frozen(false);
+        }
+    }
+    bowserGrab.resetFields();
+}
+
 void OnFootState::reset() {
     wasSwimming = false;
     hasSmoothWater = false;
@@ -17,6 +115,7 @@ void OnFootState::reset() {
     inCover = false;
     coverNorm = {};
     coverWallPos = {};
+    bowserGrab.resetFields();
     bljGraceUntilMs = 0;
     bljTurboVel = 0.0f;
     bljTurboTick = 0;
@@ -76,8 +175,80 @@ const char* OnFootState::tickSm64OnFoot(
         }
     }
 
+    // Post-release hyper-launch velocity reinforcement (keeps Euphoria ragdoll & vehicles flying full speed!)
+    if (bowserGrab.launchBoostTicks > 0 && bowserGrab.launchedEnt.valid()) {
+        --bowserGrab.launchBoostTicks;
+        G::Entity le(inv, bowserGrab.launchedEnt);
+        if (le.exists()) {
+            le.set_velocity(w(bowserGrab.launchVel));
+        } else {
+            bowserGrab.launchBoostTicks = 0;
+            bowserGrab.launchedEnt = {};
+        }
+    }
+
+    // R2 / RT / LMB Bowser-Spin Grab initiation (pure SM64 gameplay, grounded & unarmed!)
+    const bool r2Down = focus && (input.r2Btn != 0);
+    bool stepR2Edge = r2Down && !bowserGrab.prevR2;
+    const bool bDown = focus && (input.b != 0);
+    bool stepBEdge = bDown && !bowserGrab.prevB;
+    bowserGrab.prevR2 = r2Down;
+    bowserGrab.prevB = bDown;
+
+    if (stepR2Edge && !bowserGrab.active() && !inCover && !wasSwimming && unarmed && !isCutscene &&
+        (sim.mario.action & sim::ACT_FLAG_AIR) == 0 && sim.id >= 0) {
+        stepR2Edge = false;
+        H grabEnt{};
+        GrabKind grabKind = GrabKind::Ped;
+        V grabPos{};
+        float grabDist = 0.0f;
+        if (findBowserGrabTarget(inv, world, h, partner.partnerPed, doors, foot,
+                                 sim.mario.faceAngle, grabEnt, grabKind, grabPos, grabDist)) {
+            G::Entity te(inv, grabEnt);
+            if (grabKind == GrabKind::Ped) {
+                G::Task(inv).clear_ped_tasks_immediately(grabEnt, true, true);
+                G::Ped tp(inv, grabEnt);
+                tp.set_can_ragdoll(true);
+                tp.set_can_ragdoll_from_player_impact(true);
+            } else if (grabKind == GrabKind::Object) {
+                inv.call<void>(N::ENTITY::SET_ENTITY_DYNAMIC, grabEnt, true);
+                inv.call<void>(N::PHYSICS::ACTIVATE_PHYSICS, grabEnt);
+            }
+            te.set_frozen(false);
+            te.set_has_gravity(false);
+            te.set_entity_collision(false, true, false);
+            te.set_velocity({0, 0, 0});
+
+            const V toEnt = grabPos - foot;
+            const float startYaw = (toEnt.x * toEnt.x + toEnt.y * toEnt.y > 0.01f)
+                                       ? atan2f(toEnt.x, -toEnt.y)
+                                       : sim.mario.faceAngle;
+            bowserGrab.phase = GrabPhase::Grabbing;
+            bowserGrab.kind = grabKind;
+            bowserGrab.target = grabEnt;
+            bowserGrab.startPos = grabPos;
+            bowserGrab.orbitRadius = (grabKind == GrabKind::Vehicle)
+                                         ? std::clamp(grabDist, 2.25f, 3.25f)
+                                         : (grabKind == GrabKind::Object ? 1.45f : 1.35f);
+            bowserGrab.liftHeight = (grabKind == GrabKind::Vehicle) ? 1.40f : 0.95f;
+            bowserGrab.spinYaw = bowserGrab.prevSpinYaw = startYaw;
+            bowserGrab.angleVel = 0.0f;
+            bowserGrab.stickPrevYaw = 0.0f;
+            bowserGrab.hasStickPrev = false;
+            bowserGrab.spinAccumSound = 0.0f;
+            bowserGrab.phaseTicks = 0;
+            bowserGrab.idleTicks = 0;
+            bowserGrab.grabStartMs = now;
+            bowserGrab.heldMode = true;
+            sim.hasPrevPose = false;
+            if (!usePeach) sim.audio.playGlobal(audio::SOUND_MARIO_HRMM);
+            v64::logf("bowser grab ON: kind=%d dist=%.2f radius=%.2f",
+                      (int)grabKind, grabDist, bowserGrab.orbitRadius);
+        }
+    }
+
     // Wall Cover toggle (E key when grounded near a wall or car!)
-    if (coverEdge && !wasSwimming && (sim.mario.action & sim::ACT_FLAG_AIR) == 0) {
+    if (coverEdge && !bowserGrab.active() && !wasSwimming && (sim.mario.action & sim::ACT_FLAG_AIR) == 0) {
         if (inCover) {
             inCover = false;
             sim.hasPrevPose = false;
@@ -422,7 +593,189 @@ const char* OnFootState::tickSm64OnFoot(
             }
         }
 
-        if (!inCover) {
+        if (bowserGrab.active()) {
+            // Authentic Super Mario 64 Bowser-Spin Grab / Hold / Swing / Hyper-Launch!
+            auto launchBowserEntity = [&](bool gentleDrop) {
+                H tgt = bowserGrab.target;
+                const GrabKind kind = bowserGrab.kind;
+                const float spinAbs = gentleDrop ? 0.0f : fabsf(bowserGrab.angleVel);
+                const float spinNorm = std::clamp(spinAbs / 0.42f, 0.0f, 1.30f);
+
+                const V fwd = {sinf(bowserGrab.spinYaw), -cosf(bowserGrab.spinYaw), 0.0f};
+                const V tang = {cosf(bowserGrab.spinYaw), sinf(bowserGrab.spinYaw), 0.0f};
+                const float sgn = (bowserGrab.angleVel >= 0.0f) ? 1.0f : -1.0f;
+                const V launchDir = (spinAbs > 0.06f)
+                                        ? vNorm(fwd * 0.72f + tang * (0.28f * sgn), fwd)
+                                        : fwd;
+
+                const float hSpd = gentleDrop
+                                       ? 4.0f
+                                       : (8.0f + 102.0f * (spinNorm * spinNorm * 0.55f + spinNorm * 0.45f));
+                const float vSpd = gentleDrop ? 1.5f : (3.5f + 31.0f * spinNorm);
+                const V launchVel = launchDir * hSpd + V{0, 0, vSpd};
+
+                if (tgt.valid()) {
+                    G::Entity te(inv, tgt);
+                    if (te.exists()) {
+                        te.set_entity_collision(true, true, false);
+                        te.set_has_gravity(true);
+                        te.set_frozen(false);
+                        if (kind == GrabKind::Ped) {
+                            G::Ped tp(inv, tgt);
+                            tp.set_can_ragdoll(true);
+                            tp.set_can_ragdoll_from_player_impact(true);
+                            if (!gentleDrop) {
+                                (void)G::Ragdoll(inv).request_script(tgt, 3500, 7000, 0);
+                                if (spinNorm > 0.25f) {
+                                    V tpPos = v(te.coords());
+                                    if (tpPos.ok()) {
+                                        G::Fire(inv).add_owned_explosion(
+                                            h, w(tpPos - launchDir * 0.45f),
+                                            static_cast<G::ExplosionTag>(63),
+                                            0.0f, false, true, 0.0f);
+                                    }
+                                }
+                            }
+                        } else if (kind == GrabKind::Object) {
+                            inv.call<void>(N::ENTITY::SET_ENTITY_DYNAMIC, tgt, true);
+                            inv.call<void>(N::PHYSICS::ACTIVATE_PHYSICS, tgt);
+                        }
+                        te.set_velocity(w(launchVel));
+                        bowserGrab.launchedEnt = tgt;
+                        bowserGrab.launchVel = launchVel;
+                        bowserGrab.launchBoostTicks = (kind == GrabKind::Ped) ? 4 : 2;
+                    }
+                }
+
+                if (!usePeach && !gentleDrop) {
+                    if (spinAbs >= 0.20f) {
+                        sim.audio.playGlobal(audio::SOUND_MARIO_SO_LONGA_BOWSER);
+                    } else {
+                        sim.audio.playGlobal(audio::SOUND_MARIO_HERE_WE_GO);
+                    }
+                }
+                v64::logf("bowser throw! kind=%d drop=%d spin=%.2f hSpd=%.1f vSpd=%.1f",
+                          (int)kind, (int)gentleDrop, spinAbs, hSpd, vSpd);
+                bowserGrab.target = {};
+                bowserGrab.angleVel = 0.0f;
+                bowserGrab.phase = GrabPhase::Releasing;
+                bowserGrab.phaseTicks = 0;
+            };
+
+            // Abort cleanly if grabbed entity disappeared mid-spin
+            if ((bowserGrab.phase == GrabPhase::Grabbing || bowserGrab.phase == GrabPhase::Holding) &&
+                (!bowserGrab.target.valid() || !G::Entity(inv, bowserGrab.target).exists())) {
+                bowserGrab.resetFields();
+                std::lock_guard lock(sim.lock);
+                if (sim.id >= 0) sm64_set_mario_action(sim.id, sim::ACT_IDLE);
+                sim.hasPrevPose = false;
+            } else {
+                int32_t grabAnim = sim::MARIO_ANIM_HOLDING_BOWSER;
+                bowserGrab.prevSpinYaw = bowserGrab.spinYaw;
+
+                if (bowserGrab.phase == GrabPhase::Grabbing) {
+                    grabAnim = sim::MARIO_ANIM_GRAB_BOWSER;
+                    ++bowserGrab.phaseTicks;
+                    if (bowserGrab.phaseTicks >= 7) {
+                        bowserGrab.phase = GrabPhase::Holding;
+                        bowserGrab.phaseTicks = 0;
+                        bowserGrab.idleTicks = 0;
+                    }
+                } else if (bowserGrab.phase == GrabPhase::Holding) {
+                    // Dual-mode release:
+                    // - Hold R2 -> spin -> Release R2 = LAUNCH!
+                    // - Quick tap R2 (<280ms) -> toggle hold -> spin -> Press R2 or Square = LAUNCH!
+                    bool wantLaunch = false;
+                    bool wantDrop = false;
+                    if (bowserGrab.heldMode && !r2Down) {
+                        if (now < bowserGrab.grabStartMs + 280) {
+                            bowserGrab.heldMode = false;
+                        } else {
+                            wantLaunch = true;
+                        }
+                    } else if (!bowserGrab.heldMode && (stepR2Edge || stepBEdge)) {
+                        wantLaunch = true;
+                    } else if (input.a != 0) {
+                        wantDrop = true;
+                    }
+                    stepR2Edge = false;
+                    stepBEdge = false;
+
+                    // Exact SM64 act_holding_bowser circular stick tracking!
+                    const float sMag = sqrtf(input.x * input.x + input.y * input.y);
+                    if (sMag > 0.45f) {
+                        const float sYaw = atan2f(input.x, input.y);
+                        if (!bowserGrab.hasStickPrev) {
+                            bowserGrab.hasStickPrev = true;
+                            bowserGrab.stickPrevYaw = sYaw;
+                        } else {
+                            const float dYaw = wrapPi(sYaw - bowserGrab.stickPrevYaw);
+                            bowserGrab.stickPrevYaw = sYaw;
+                            const float spinAccel = std::clamp(dYaw * 0.055f, -0.065f, 0.065f);
+                            bowserGrab.angleVel = std::clamp(bowserGrab.angleVel + spinAccel, -0.52f, 0.52f);
+                        }
+                    } else {
+                        bowserGrab.hasStickPrev = false;
+                        if (bowserGrab.angleVel > 0.010f) bowserGrab.angleVel -= 0.010f;
+                        else if (bowserGrab.angleVel < -0.010f) bowserGrab.angleVel += 0.010f;
+                        else bowserGrab.angleVel = 0.0f;
+                    }
+
+                    bowserGrab.spinYaw = wrapPi(bowserGrab.spinYaw + bowserGrab.angleVel);
+
+                    if (fabsf(bowserGrab.angleVel) < 0.035f) {
+                        grabAnim = sim::MARIO_ANIM_HOLDING_BOWSER;
+                        if (++bowserGrab.idleTicks > 120) wantDrop = true;
+                    } else {
+                        bowserGrab.idleTicks = 0;
+                        grabAnim = sim::MARIO_ANIM_SWINGING_BOWSER;
+                        if (fabsf(bowserGrab.angleVel) >= 0.08f) {
+                            bowserGrab.spinAccumSound += fabsf(bowserGrab.angleVel);
+                            if (bowserGrab.spinAccumSound >= 2.0f * kPi) {
+                                bowserGrab.spinAccumSound -= 2.0f * kPi;
+                                sim.audio.playGlobal(audio::SOUND_OBJ_BOWSER_SPINNING);
+                            }
+                        }
+                    }
+
+                    if (wantLaunch) {
+                        launchBowserEntity(false);
+                        grabAnim = sim::MARIO_ANIM_RELEASE_BOWSER;
+                    } else if (wantDrop) {
+                        launchBowserEntity(true);
+                        grabAnim = sim::MARIO_ANIM_RELEASE_BOWSER;
+                    }
+                } else if (bowserGrab.phase == GrabPhase::Releasing) {
+                    grabAnim = sim::MARIO_ANIM_RELEASE_BOWSER;
+                    if (++bowserGrab.phaseTicks >= 14) {
+                        bowserGrab.phase = GrabPhase::None;
+                        bowserGrab.phaseTicks = 0;
+                        sim.hasPrevPose = false;
+                        std::lock_guard lock(sim.lock);
+                        if (sim.id >= 0) sm64_set_mario_action(sim.id, sim::ACT_IDLE);
+                    }
+                }
+
+                if (bowserGrab.active() && sim.id >= 0) {
+                    if (ground) foot.z = *ground;
+                    std::lock_guard lock(sim.lock);
+                    sim.savePrevPose();
+                    sim.origin = sim.pos = foot;
+                    if (sim.mario.action != sim::ACT_CUSTOM_POSE) {
+                        sm64_set_mario_action(sim.id, sim::ACT_CUSTOM_POSE);
+                    }
+                    sm64_set_mario_position(sim.id, 0, 0, 0);
+                    if (sim.setMarioFaceAngle) sim.setMarioFaceAngle(sim.id, bowserGrab.spinYaw);
+                    if (sim.setMarioAnimation) sim.setMarioAnimation(sim.id, grabAnim);
+                    SM64MarioInputs zeroIn{};
+                    sm64_mario_tick(sim.id, &zeroIn, &sim.mario, &sim.geo);
+                    frame.result = foot;
+                    frame.triangles = (int)sim.geo.numTrianglesUsed;
+                    sim.finalizeSM64Mesh(frame, playerWeps.carried, wepObjScale, usePeach);
+                    playerMeshTris = sim.geo.numTrianglesUsed;
+                }
+            }
+        } else if (!inCover) {
             const bool waving = (now < voice.waveUntilMs && !frame.hasWater &&
                                  fabsf(input.x) < 0.15f && fabsf(input.y) < 0.15f &&
                                  !input.a && !input.b && !input.z);
@@ -502,6 +855,29 @@ const char* OnFootState::tickSm64OnFoot(
 
     if (accum >= (1.0 / 30.0)) accum = fmod(accum, 1.0 / 30.0);
     const float alpha = std::clamp((float)(accum * 30.0), 0.0f, 1.0f);
+
+    // 60+ FPS silky-smooth interpolated entity orbit around Mario during Bowser-Spin!
+    if ((bowserGrab.phase == GrabPhase::Grabbing || bowserGrab.phase == GrabPhase::Holding) &&
+        bowserGrab.target.valid()) {
+        G::Entity te(inv, bowserGrab.target);
+        if (te.exists()) {
+            const float renderYaw = bowserGrab.prevSpinYaw +
+                                    wrapPi(bowserGrab.spinYaw - bowserGrab.prevSpinYaw) * alpha;
+            const V fwd = {sinf(renderYaw), -cosf(renderYaw), 0.0f};
+            const float spinRatio = std::clamp(fabsf(bowserGrab.angleVel) / 0.45f, 0.0f, 1.15f);
+            V orbitPos = foot + fwd * bowserGrab.orbitRadius +
+                         V{0, 0, bowserGrab.liftHeight + spinRatio * 0.85f};
+            if (bowserGrab.phase == GrabPhase::Grabbing) {
+                const float t = std::clamp(((float)bowserGrab.phaseTicks + alpha) / 7.0f, 0.0f, 1.0f);
+                orbitPos = bowserGrab.startPos + (orbitPos - bowserGrab.startPos) * t;
+            }
+            te.set_coords(w(orbitPos));
+            te.set_velocity({0, 0, 0});
+            const float bankPitch = spinRatio * 1.10f;
+            const float bankRoll = ((bowserGrab.angleVel >= 0.0f) ? -1.0f : 1.0f) * spinRatio * 0.45f;
+            te.set_rotation_rad(w(V{bankPitch, bankRoll, wrapPi(renderYaw + kPi)}), 2, false);
+        }
+    }
 
     {
         std::lock_guard lock(sim.lock);

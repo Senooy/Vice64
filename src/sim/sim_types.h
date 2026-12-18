@@ -54,6 +54,10 @@ inline constexpr int32_t MARIO_ANIM_STAND_AGAINST_WALL                 = 0x7E;
 inline constexpr int32_t MARIO_ANIM_SIDESTEP_LEFT                      = 0x7F;
 inline constexpr int32_t MARIO_ANIM_SIDESTEP_RIGHT                     = 0x80;
 inline constexpr int32_t MARIO_ANIM_SLIDE                              = 0x91;
+inline constexpr int32_t MARIO_ANIM_GRAB_BOWSER                        = 0xB5;
+inline constexpr int32_t MARIO_ANIM_SWINGING_BOWSER                    = 0xB6;
+inline constexpr int32_t MARIO_ANIM_RELEASE_BOWSER                     = 0xB7;
+inline constexpr int32_t MARIO_ANIM_HOLDING_BOWSER                     = 0xB8;
 inline constexpr int32_t MARIO_ANIM_IDLE_HEAD_CENTER                   = 0xC5;
 
 } // namespace v64::sim

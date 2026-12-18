@@ -113,6 +113,7 @@ Si tu préfères tout placer à la main dans ton dossier VODKA (par défaut `%LO
 | **Viser / Interactions PNJ (Saluer, Narguer)** | **L2** / **LT** | Clic droit |
 | **Monter en voiture / Interagir / Coffre / Butin** | **Triangle** / **Y** | `E` / `F` |
 | **Se mettre à couvert** | **Rond** / **B** (armé) | `Q` / `E` |
+| **Attraper & faire tourner façon Bowser** | **R2** / **RT** + tourner le stick gauche (relâcher **R2** ou **Carré** pour lancer) | `Clic gauche` + tourner `ZQSD` |
 
 ---
 

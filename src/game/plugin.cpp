@@ -85,6 +85,7 @@ bool Vice64Runtime::startSession(const Inv& inv, G::World& world, H h, G::Entity
     voice.reset();
     veh.reset();
     rigMode.reset();
+    onFoot.cancelBowserGrab(inv);
     onFoot.reset();
     playerVis.reset();
     cachedIdentityPed = {};
@@ -147,6 +148,7 @@ void Vice64Runtime::stop(const Inv& inv, const char* why) {
     voice.reset();
     veh.reset();
     rigMode.reset();
+    onFoot.cancelBowserGrab(inv);
     onFoot.reset();
 
     if (hidden) {
@@ -336,6 +338,7 @@ void Vice64Runtime::onTick(double /*dt*/) {
     bool seatedInVeh = vehUsing.valid() && !enteringVeh.valid();
     bool cleanVehExit = false;
     if (seatedInVeh) {
+        onFoot.cancelBowserGrab(inv);
         bool pubFail = false;
         if (veh.tickVehicleSeated(inv, h, e, vehUsing, actual, sim, frame, renderer, input,
                                   playerVis, playerWeps, cam, voice, partner, rigMode, onFoot,

@@ -19,6 +19,7 @@ namespace v64::audio {
 inline constexpr uint32_t SOUND_ACTION_HIT              = 0x0444C081u;
 inline constexpr uint32_t SOUND_MARIO_HOOHOO            = 0x24038081u;
 inline constexpr uint32_t SOUND_MARIO_YAHOO             = 0x24048081u;
+inline constexpr uint32_t SOUND_MARIO_HRMM              = 0x24068081u;
 inline constexpr uint32_t SOUND_MARIO_WHOA              = 0x2408C081u;
 inline constexpr uint32_t SOUND_MARIO_OOOF              = 0x240B8081u;
 inline constexpr uint32_t SOUND_MARIO_HERE_WE_GO        = 0x240C8081u;
@@ -30,6 +31,7 @@ inline constexpr uint32_t SOUND_MARIO_DOH               = 0x24308081u;
 inline constexpr uint32_t SOUND_MARIO_HELLO             = 0x2432FF81u;
 inline constexpr uint32_t SOUND_MARIO_SO_LONGA_BOWSER   = 0x24368081u;
 inline constexpr uint32_t SOUND_GENERAL_POUND_ROCK      = 0x30560081u;
+inline constexpr uint32_t SOUND_OBJ_BOWSER_SPINNING     = 0x50070081u;
 inline constexpr uint32_t SOUND_OBJ_STOMPED             = 0x50308081u;
 
 inline constexpr uint32_t DIALOGUE_VOICES[9] = {

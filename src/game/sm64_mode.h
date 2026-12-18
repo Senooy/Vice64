@@ -13,6 +13,52 @@
 
 namespace v64::game {
 
+enum class GrabPhase : uint8_t { None = 0, Grabbing, Holding, Releasing };
+enum class GrabKind  : uint8_t { Ped = 0, Vehicle, Object };
+
+struct BowserGrabState {
+    GrabPhase phase = GrabPhase::None;
+    GrabKind kind = GrabKind::Ped;
+    H target{};
+    V startPos{};
+    float orbitRadius = 1.35f;
+    float liftHeight = 0.95f;
+    float spinYaw = 0.0f;
+    float prevSpinYaw = 0.0f;
+    float angleVel = 0.0f;
+    float stickPrevYaw = 0.0f;
+    bool hasStickPrev = false;
+    float spinAccumSound = 0.0f;
+    int phaseTicks = 0;
+    int idleTicks = 0;
+    ULONGLONG grabStartMs = 0;
+    bool heldMode = false;
+    bool prevR2 = false;
+    bool prevB = false;
+
+    // Post-release velocity boost for reliable hyper-launch on Euphoria ragdolls & vehicles
+    H launchedEnt{};
+    V launchVel{};
+    int launchBoostTicks = 0;
+
+    bool active() const noexcept { return phase != GrabPhase::None; }
+    void resetFields() {
+        phase = GrabPhase::None;
+        kind = GrabKind::Ped;
+        target = {};
+        startPos = {};
+        orbitRadius = 1.35f;
+        liftHeight = 0.95f;
+        spinYaw = prevSpinYaw = angleVel = stickPrevYaw = spinAccumSound = 0.0f;
+        hasStickPrev = heldMode = prevR2 = prevB = false;
+        phaseTicks = idleTicks = 0;
+        grabStartMs = 0;
+        launchedEnt = {};
+        launchVel = {};
+        launchBoostTicks = 0;
+    }
+};
+
 struct OnFootState {
     bool wasSwimming = false;
     bool hasSmoothWater = false;
@@ -21,6 +67,8 @@ struct OnFootState {
     bool inCover = false;
     V coverNorm{};
     V coverWallPos{};
+
+    BowserGrabState bowserGrab{};
 
     ULONGLONG bljGraceUntilMs = 0;
     float bljTurboVel = 0.0f;
@@ -39,6 +87,7 @@ struct OnFootState {
     H lastFloorEntity{};
 
     void reset();
+    void cancelBowserGrab(const Inv& inv);
 
     // Returns nullptr on success, or a stop reason string ("simulation", "publish", "freeze denied", "world changed").
     const char* tickSm64OnFoot(const Inv& inv, G::World& world, H h, G::Entity& e, H vehUsing,

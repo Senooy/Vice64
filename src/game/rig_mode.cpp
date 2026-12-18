@@ -244,7 +244,7 @@ RigTriggerResult RigModeState::evaluateRigTriggers(
         const float stickMag = stickW.len();
         const bool doorKickBtn = focus && (input.b != 0 || input.crouchBtn != 0 || input.r2Btn != 0);
 
-        if (!pedRigUnlocked && !onFoot.inCover && r.unarmed && !input.a &&
+        if (!pedRigUnlocked && !onFoot.inCover && !onFoot.bowserGrab.active() && r.unarmed && !input.a &&
             now >= veh.vehExitCooldownUntil &&
             (onFoot.wasSwimming || (sim.mario.action & sim::ACT_FLAG_AIR) == 0)) {
             if (stickMag > 0.18f || rawInteract || doorKickBtn) {
@@ -492,6 +492,7 @@ bool RigModeState::tickUnifiedRig(
     if (trig.wantUnifiedRig && !pedRigUnlocked) {
         pedRigUnlocked = true;
         onFoot.inCover = false;
+        onFoot.cancelBowserGrab(inv);
         sim.hasPrevPose = false;
         if (!trig.cinematicMode && !trig.gameInteracting) {
             V pedStandPos = onFoot.wasSwimming
