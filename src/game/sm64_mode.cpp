@@ -902,19 +902,20 @@ const char* OnFootState::tickSm64OnFoot(
                     te.set_velocity(w(pullVel));
                 }
             } else {
-                // Vehicles & dynamic props: live velocity-spring with full world smash collision + centrifugal tilt!
-                const V curPos = v(te.coords());
-                if (curPos.ok()) {
-                    const V err = orbitPos - curPos;
-                    const V tangVel = tang * (bowserGrab.angleVel * 30.0f * bowserGrab.orbitRadius);
-                    V pullVel = err * 16.0f + tangVel * 0.70f + V{0, 0, 0.35f};
-                    const float pMag = pullVel.len();
-                    if (pMag > 48.0f) pullVel = pullVel * (48.0f / pMag);
-                    te.set_velocity(w(pullVel));
+                // Vehicles & dynamic objects (rigid bodies, cannot T-pose):
+                // Position cleanly along Mario's orbit while keeping FULL world collision active,
+                // then apply tangential velocity LAST so set_rotation_rad never wipes velocity!
+                V vehPos = orbitPos;
+                if (bowserGrab.phase == GrabPhase::Grabbing) {
+                    const float t = std::clamp(((float)bowserGrab.phaseTicks + alpha) / 7.0f, 0.0f, 1.0f);
+                    vehPos = bowserGrab.startPos + (orbitPos - bowserGrab.startPos) * t;
                 }
                 const float bankPitch = spinRatio * 0.65f;
                 const float bankRoll = ((bowserGrab.angleVel >= 0.0f) ? -1.0f : 1.0f) * spinRatio * 0.40f;
                 te.set_rotation_rad(w(V{bankPitch, bankRoll, wrapPi(renderYaw + kPi)}), 2, false);
+                te.set_coords(w(vehPos));
+                const V tangVel = tang * (bowserGrab.angleVel * 30.0f * bowserGrab.orbitRadius);
+                te.set_velocity(w(tangVel));
             }
         }
     }
