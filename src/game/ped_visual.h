@@ -11,9 +11,10 @@ struct PedVisualState {
     H lastPed{};
     bool isHidden = false;
     bool lastUseAlpha = false;
+    bool lastAllowProps = false;
     uint32_t tickCounter = 0;
 
-    void hide(const Inv& inv, H h, bool needLogicVis = false, bool force = false);
+    void hide(const Inv& inv, H h, bool needLogicVis = false, bool force = false, bool allowProps = false);
     void show(const Inv& inv, H h);
     void reset();
 };

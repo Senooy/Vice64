@@ -16,18 +16,20 @@ void showPedVisual(const Inv& inv, H h) {
     e.set_visible(true);
 }
 
-void PedVisualState::hide(const Inv& inv, H h, bool needLogicVis, bool force) {
+void PedVisualState::hide(const Inv& inv, H h, bool needLogicVis, bool force, bool allowProps) {
     if (!h.valid()) return;
     const int hm = v64::config().hideMode.load(std::memory_order_relaxed);
     // Smart mode (default=2): keep real ped set_visible(false) so it's removed from GTA VI's DXR BVH
     // (eliminating raytraced local-light self-shadow flicker inside buildings!), switching to
-    // visible+alpha=0 ONLY during L2 NPC lock-on so Greet/Antagonize prompts stay 100% functional!
-    const bool useAlpha = (hm == 1) || (hm == 2 && needLogicVis);
+    // visible+alpha=0 during L2 NPC lock-on (Greet/Antagonize) or while holding the smartphone
+    // so child-attached entities like the phone remain 100% rendered while Jason/Lucia's body stays hidden!
+    const bool useAlpha = (hm == 1) || (hm == 2 && needLogicVis) || allowProps;
     const bool samePed = G::handles_equal(h, lastPed);
     ++tickCounter;
 
     // Re-assert periodically (every 10 ticks) or immediately on any state/ped change
-    if (!force && isHidden && samePed && useAlpha == lastUseAlpha && (tickCounter % 10u) != 0u) {
+    if (!force && isHidden && samePed && useAlpha == lastUseAlpha && allowProps == lastAllowProps &&
+        (tickCounter % 10u) != 0u) {
         return;
     }
 
@@ -37,7 +39,11 @@ void PedVisualState::hide(const Inv& inv, H h, bool needLogicVis, bool force) {
         e.set_visible(true);
         e.set_alpha(0, false);
         inv.call<void>(N::ENTITY::_SET_ENTITY_APPEARANCE_VISIBLE, h, false);
-        inv.call<void>(N::PED::_REQUEST_PED_ALL_PROPS_VISIBILITY, h, false);
+        if (allowProps) {
+            inv.call<void>(N::PED::_RESET_ALL_PED_PROPS_VISIBILITY, h);
+        } else {
+            inv.call<void>(N::PED::_REQUEST_PED_ALL_PROPS_VISIBILITY, h, false);
+        }
     } else {
         e.set_visible(false);
         inv.call<void>(N::ENTITY::_SET_ENTITY_APPEARANCE_VISIBLE, h, false);
@@ -46,6 +52,7 @@ void PedVisualState::hide(const Inv& inv, H h, bool needLogicVis, bool force) {
     lastPed = h;
     isHidden = true;
     lastUseAlpha = useAlpha;
+    lastAllowProps = allowProps;
 }
 
 void PedVisualState::show(const Inv& inv, H h) {
@@ -60,6 +67,7 @@ void PedVisualState::reset() {
     lastPed = {};
     isHidden = false;
     lastUseAlpha = false;
+    lastAllowProps = false;
     tickCounter = 0;
 }
 
@@ -126,15 +134,20 @@ void PedWeaponTracker::syncAndHide(const Inv& inv, H h, bool trackBags, bool ski
     const bool skipChanged = (skipHandProps != prevSkipHandProps);
     prevSkipHandProps = skipHandProps;
     if (pedChanged) {
-        // Hide all 18 RAGE9 weapon attach points ONCE on ped link!
+        // Hide all 18 RAGE9 weapon attach points ONCE on ped link (unless smartphone is currently active)!
         for (int ap = 0; ap < 18; ++ap) {
-            inv.call<void>(N::WEAPON::_SET_PED_WEAPON_ATTACH_POINT_VISIBILITY, h, ap, false);
+            inv.call<void>(N::WEAPON::_SET_PED_WEAPON_ATTACH_POINT_VISIBILITY, h, ap, skipHandProps);
         }
         trackedPed = h;
         rrAttachSlot = 0;
         scanTick = 0;
         cachedEntR = {};
-    } else {
+    } else if (skipChanged) {
+        // Smartphone pulled out -> unhide attach points so the phone renders; stowed -> re-hide weapon attach points!
+        for (int ap = 0; ap < 18; ++ap) {
+            inv.call<void>(N::WEAPON::_SET_PED_WEAPON_ATTACH_POINT_VISIBILITY, h, ap, skipHandProps);
+        }
+    } else if (!skipHandProps) {
         // Round-robin 1-slot/tick re-assert (saves 17 natives/tick per ped!)
         inv.call<void>(N::WEAPON::_SET_PED_WEAPON_ATTACH_POINT_VISIBILITY, h, rrAttachSlot, false);
         rrAttachSlot = (rrAttachSlot + 1) % 18;
@@ -151,7 +164,7 @@ void PedWeaponTracker::syncAndHide(const Inv& inv, H h, bool trackBags, bool ski
     const bool entRChanged = !G::handles_equal(entR, cachedEntR);
     cachedEntR = entR;
 
-    const bool doFullScan = pedChanged || entRChanged || skipChanged || ((scanTick % 5u) == 0u);
+    const bool doFullScan = pedChanged || entRChanged || skipChanged || skipHandProps || ((scanTick % 5u) == 0u);
     ++scanTick;
 
     if (!doFullScan) {
@@ -255,6 +268,37 @@ void PedWeaponTracker::syncAndHide(const Inv& inv, H h, bool trackBags, bool ski
         holdingToolProp = isHandTool(rawRHand) || isHandTool(rawLHand);
     } else {
         holdingToolProp = false;
+    }
+
+    if (skipHandProps) {
+        // Explicitly force-show any non-weapon hand-attached object (smartphone!) every tick while phone is active.
+        H carryObj = inv.call<H>(N::PED::_GET_FIRST_ENTITY_PED_IS_CARRYING, h);
+        auto ensureHandPropVisible = [&](H obj) {
+            if (!obj.valid() || G::handles_equal(obj, h) || isKnownWep(obj)) return;
+            G::Entity pe(inv, obj);
+            if (!pe.exists()) return;
+            if (inv.call<bool>(N::ENTITY::IS_ENTITY_A_PED, obj) ||
+                inv.call<bool>(N::ENTITY::IS_ENTITY_A_VEHICLE, obj)) return;
+            if (inv.call<uint32_t>(N::WEAPON::_GET_WEAPON_TYPE_FROM_OBJECT, obj) != 0u) return;
+            inv.call<void>(N::ENTITY::_SET_ENTITY_APPEARANCE_VISIBLE, obj, true);
+            pe.reset_alpha();
+            pe.set_visible(true);
+        };
+        ensureHandPropVisible(rawRHand);
+        ensureHandPropVisible(rawLHand);
+        ensureHandPropVisible(carryObj);
+        if (skipChanged) {
+            auto mh = [&](H obj) -> uint64_t {
+                return (obj.valid() && G::Entity(inv, obj).exists()) ? G::Entity(inv, obj).model_hash() : 0ull;
+            };
+            const int32_t phSt = inv.call<int32_t>(N::MOBILE::_GET_MOBILE_PHONE_STATE_FOR_PED, h);
+            const int32_t phMd = inv.call<int32_t>(N::MOBILE::_GET_PLAYER_MOBILE_PHONE_MODE, h);
+            v64::logf("phone prop unhide: rH=%d(0x%llx) lH=%d(0x%llx) carry=%d(0x%llx) st=%d mode=%d",
+                      (int)rawRHand.valid(), (unsigned long long)mh(rawRHand),
+                      (int)rawLHand.valid(), (unsigned long long)mh(rawLHand),
+                      (int)carryObj.valid(), (unsigned long long)mh(carryObj),
+                      phSt, phMd);
+        }
     }
 
     // Hide every weapon & carried bag entity (removing slung/carried meshes from DXR BVH!), restoring dropped ones!

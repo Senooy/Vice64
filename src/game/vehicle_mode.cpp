@@ -188,8 +188,9 @@ bool VehicleState::tickVehicleSeated(
         e.set_invincible(true);
         v64::logf("player linked (vehicle) near=%.4f far=%.1f", zn, zf);
     }
-    playerVis.hide(inv, h);
-    playerWeps.syncAndHide(inv, h, /*trackBags=*/true, phoneActive || (now < rigMode.phoneHideUntilMs));
+    const bool phoneSkip = phoneActive || (now < rigMode.phoneHideUntilMs);
+    playerVis.hide(inv, h, phoneSkip, hidePlayerModel != rigMode.wasHidingForPhone, phoneSkip);
+    playerWeps.syncAndHide(inv, h, /*trackBags=*/true, phoneSkip);
 
     if (hidePlayerModel != rigMode.wasHidingForPhone) {
         rigMode.wasHidingForPhone = hidePlayerModel;

@@ -606,8 +606,9 @@ bool RigModeState::tickUnifiedRig(
     inGtaArmed = trig.armed;
     frame.run = serial;
     sim.ensureInstance(frame, actual);
-    playerVis.hide(inv, h, trig.l2NpcMode && !trig.armed);
     const bool skipHandProps = trig.phoneActive || (now < phoneHideUntilMs);
+    playerVis.hide(inv, h, (trig.l2NpcMode && !trig.armed) || skipHandProps,
+                   trig.hidePlayerModel != wasHidingForPhone, skipHandProps);
     playerWeps.syncAndHide(inv, h, /*trackBags=*/true, skipHandProps);
 
     if (trig.hidePlayerModel != wasHidingForPhone) {
