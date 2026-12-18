@@ -42,6 +42,7 @@ struct RigTriggerResult {
     bool inScenario = false;
     bool hintCam = false;
     bool zoomMinigameCam = false;
+    uint32_t interactMask = 0;
 };
 
 struct RigModeState {
@@ -81,6 +82,7 @@ struct RigModeState {
     ULONGLONG l1ForceUnarmedUntilMs = 0;
     ULONGLONG lastInstantEquipMs = 0;
     uint32_t lastDrawnWep = 0;
+    uint32_t holsteredSelWep = 0;
     rig::WepKind lastArmedWepKind = rig::WK_PISTOL;
 
     rig::ArmedAnimState armedAnim{};
@@ -92,8 +94,8 @@ struct RigModeState {
     void reset();
 
     L1WeaponResult tickL1QuickSwitch(const Inv& inv, H h, PedWeaponTracker& weps,
-                                     bool focus, bool isCutscene, bool inWaterDeep,
-                                     ULONGLONG now);
+                                     const InputPoller& input, bool focus, bool isCutscene,
+                                     bool inWaterDeep, ULONGLONG now);
 
     RigTriggerResult evaluateRigTriggers(const Inv& inv, G::World& world, H h, G::Entity& e,
                                          H enteringVeh, V actual, V foot,

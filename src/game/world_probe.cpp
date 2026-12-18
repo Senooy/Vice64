@@ -102,8 +102,9 @@ bool DoorTracker::tryPushUnlockedDoor(const Inv& inv, H hitEnt, V hitPos, V foot
         bool isNew = (slot < 0 || doors[slot].door != doorH);
         if (slot < 0) slot = oldest;
         if (isNew) {
-            // Swing open away from initial approach position ONLY on first contact so crossing never reverses the door!
-            inv.call<void>(N::OBJECT::_SET_DOOR_RATIO_AWAY_FROM_POSITION, doorH, 0.95f, false, w(foot), false);
+            // Apply a natural physics swing away from Mario (hold=false) instead of _SET_DOOR_RATIO / _SET_DOOR_OPEN_RATIO(0)
+            // which set [door+0x100]=2 (script-pinned shut!) and trapped the native GTA VI ped inside buildings!
+            inv.call<void>(N::OBJECT::_START_DOOR_SWING_AWAY_FROM_POSITION, doorH, 1.0f, false, w(foot));
             doors[slot] = {doorH, hitPos.ok() ? hitPos : foot, now};
             v64::logf("SM64 door pushed open: door=0x%llx", (unsigned long long)doorH);
         } else {
@@ -113,23 +114,20 @@ bool DoorTracker::tryPushUnlockedDoor(const Inv& inv, H hitEnt, V hitPos, V foot
     return true;
 }
 
-void DoorTracker::releasePassedDoors(const Inv& inv, V foot, ULONGLONG now) {
+void DoorTracker::releasePassedDoors(const Inv& /*inv*/, V foot, ULONGLONG now) {
     for (int k = 0; k < 4; ++k) {
         if (doors[k].door != 0ull) {
             float dd = (foot - doors[k].pos).len();
-            if (dd > 2.4f || now > doors[k].lastSeenMs + 2400) {
-                inv.call<void>(N::OBJECT::_SET_DOOR_OPEN_RATIO, doors[k].door, 0.0f, false, false);
+            if (dd > 2.2f || now > doors[k].lastSeenMs + 2200) {
+                // Never call _SET_DOOR_OPEN_RATIO(0.0f) — let hinge physics close it naturally so it stays pushable!
                 doors[k] = {};
             }
         }
     }
 }
 
-void DoorTracker::reset(const Inv& inv) {
+void DoorTracker::reset(const Inv& /*inv*/) {
     for (auto& d : doors) {
-        if (d.door != 0ull) {
-            inv.call<void>(N::OBJECT::_SET_DOOR_OPEN_RATIO, d.door, 0.0f, false, false);
-        }
         d = {};
     }
 }

@@ -20,7 +20,7 @@ bool InputPoller::keyDown(int vk) {
 void InputPoller::clear() {
     x = y = rx = ry = 0.0f;
     a = b = z = 0;
-    enterBtn = coverBtn = l2Btn = r2Btn = camResetBtn = crouchBtn = bljBtn = 0;
+    enterBtn = coverBtn = l1Btn = l2Btn = r2Btn = camResetBtn = crouchBtn = bljBtn = 0;
     toggle = false;
 }
 
@@ -117,6 +117,7 @@ void InputPoller::poll() {
             z |= (wb & 0x0200) != 0;                                // RB = SM64 Crouch / Long Jump / Ground Pound
             bljBtn |= (wb & 0x0040) != 0;                           // L3 = Instant BLJ Turbo Test
             crouchBtn |= (wb & 0x2000) != 0;                        // B (Circle/Rond) = Native GTA VI Crouch (armed)
+            l1Btn |= (wb & 0x0100) != 0;                            // LB = Weapon Wheel / Instant Draw & Holster
             l2Btn |= (st.Gamepad.bLeftTrigger > 60);                // LT = NPC Lock-On / Aim
             r2Btn |= (st.Gamepad.bRightTrigger > 60);               // RT = Attack / Door Breach Kick
             camResetBtn |= ((wb & 0x0080) != 0 && (wb & 0x0004) == 0); // R3 tap = Center Lakitu Camera Behind Mario
@@ -152,6 +153,7 @@ void InputPoller::poll() {
             camResetBtn |= ((j.dwButtons & 2048) != 0 && j.dwPOV != 27000); // R3 tap = Center Lakitu Camera Behind Mario
             z |= (j.dwButtons & 32) != 0;                                  // R1 = SM64 Crouch / Long Jump / Ground Pound (BLJ)
             bljBtn |= (j.dwButtons & 1024) != 0;                           // L3 = Instant BLJ Turbo Test
+            l1Btn |= (j.dwButtons & 16) != 0;                              // L1 = Weapon Wheel / Instant Draw & Holster
             l2Btn |= (j.dwButtons & 64) != 0;                              // L2 = NPC Lock-On / Aim
             r2Btn |= (j.dwButtons & 128) != 0;                             // R2 = Attack / Door Breach Kick
             toggle |= (j.dwButtons & 2048) != 0 && j.dwPOV == 27000;       // R3 + D-Pad Left
@@ -163,6 +165,7 @@ void InputPoller::poll() {
             camResetBtn |= ((j.dwButtons & 512) != 0 && j.dwPOV != 27000); // Generic R3 tap = Center Lakitu Camera
             z |= (j.dwButtons & 32) != 0;                                  // Generic RB/Button6 = SM64 Crouch / Long Jump / Ground Pound
             bljBtn |= (j.dwButtons & 256) != 0;                            // Generic L3 = Instant BLJ Turbo Test
+            l1Btn |= (j.dwButtons & 16) != 0;                              // Generic LB/Button5 = Weapon Wheel / Draw & Holster
             l2Btn |= (j.dwButtons & 64) != 0;                              // Generic LT/Button7 = NPC Lock-On / Aim
             r2Btn |= (j.dwButtons & 128) != 0;                             // Generic RT/Button8 = Attack / Door Breach Kick
             toggle |= (j.dwButtons & 512) != 0 && j.dwPOV == 27000;
@@ -192,6 +195,7 @@ void InputPoller::poll() {
     coverBtn = coverBtn || keyDown('E');
     crouchBtn = crouchBtn || keyDown('C');
     bljBtn = bljBtn || keyDown('B');
+    l1Btn = l1Btn || keyDown(VK_TAB);
     l2Btn = l2Btn || keyDown(VK_RBUTTON);
     r2Btn = r2Btn || keyDown(VK_LBUTTON);
     camResetBtn = camResetBtn || keyDown('R');

@@ -45,6 +45,7 @@ void RigModeState::reset() {
     l1ForceUnarmedUntilMs = 0;
     lastInstantEquipMs = 0;
     lastDrawnWep = 0;
+    holsteredSelWep = 0;
     lastArmedWepKind = rig::WK_PISTOL;
     armedAnim.reset();
     armedAnimLogged = false;
@@ -53,8 +54,8 @@ void RigModeState::reset() {
 }
 
 L1WeaponResult RigModeState::tickL1QuickSwitch(const Inv& inv, H h, PedWeaponTracker& weps,
-                                               bool focus, bool isCutscene, bool inWaterDeep,
-                                               ULONGLONG now) {
+                                               const InputPoller& input, bool focus, bool isCutscene,
+                                               bool inWaterDeep, ULONGLONG now) {
     auto isRealWeaponHash = [&](uint32_t wh) -> bool {
         if (wh == 0u || wh == WEAPON_UNARMED_HASH) return false;
         return weps.getWeaponGroup(inv, wh) != GROUP_UNARMED_HASH;
@@ -66,13 +67,25 @@ L1WeaponResult RigModeState::tickL1QuickSwitch(const Inv& inv, H h, PedWeaponTra
     bool curIsWep = isRealWeaponHash(curWep);
     bool selIsWep = isRealWeaponHash(selWep);
 
-    // Track quick L1 / Tab tap (<260ms) to draw or holster instantaneously without waiting for GTA VI's 0.8s anim!
+    // Track quick L1 / LB / Tab tap (<320ms) via hardware InputPoller + native pad fallback so draw & holster are instant!
     const bool l1Down = focus && !isCutscene && !inWaterDeep &&
-                        inv.call<bool>(N::PAD::IS_CONTROL_PRESSED, 0, INPUT_SELECT_WEAPON_HASH);
+                        (input.l1Btn != 0 ||
+                         inv.call<bool>(N::PAD::IS_CONTROL_PRESSED, 0, INPUT_SELECT_WEAPON_HASH));
     bool l1QuickTap = false;
-    if (l1Down && !prevL1Down) l1PressMs = now;
-    if (!l1Down && prevL1Down && (now - l1PressMs) < 260) l1QuickTap = true;
+    if (l1Down && !prevL1Down) {
+        l1PressMs = now;
+        holsteredSelWep = 0u; // User explicitly pressed L1 again -> allow re-selecting any weapon
+    }
+    if (!l1Down && prevL1Down && (now - l1PressMs) < 320) l1QuickTap = true;
     prevL1Down = l1Down;
+
+    // Clear stale holstered-weapon suppression once GTA VI updates selWep or switches to a different weapon
+    if (holsteredSelWep != 0u && (selWep == WEAPON_UNARMED_HASH || selWep == 0u || selWep != holsteredSelWep)) {
+        holsteredSelWep = 0u;
+    }
+    if (holsteredSelWep != 0u && selWep == holsteredSelWep) {
+        selIsWep = false;
+    }
 
     if (curIsWep) lastDrawnWep = curWep;
     else if (selIsWep) lastDrawnWep = selWep;
@@ -80,16 +93,18 @@ L1WeaponResult RigModeState::tickL1QuickSwitch(const Inv& inv, H h, PedWeaponTra
     bool wantHolsterNow = false;
     if (!inWaterDeep && !isCutscene) {
         // 1) Instant EXIT: user tapped L1 while armed OR picked Unarmed on the weapon wheel!
+        const bool aimHeld = input.l2Btn != 0 || inv.call<bool>(N::PAD::IS_CONTROL_PRESSED, 0, INPUT_AIM_HASH);
         if (!l1Down &&
-            ((inGtaArmed && l1QuickTap && !inv.call<bool>(N::PAD::IS_CONTROL_PRESSED, 0, INPUT_AIM_HASH)) ||
+            ((inGtaArmed && l1QuickTap && !aimHeld) ||
              (inGtaArmed && selWep == WEAPON_UNARMED_HASH && curIsWep))) {
+            holsteredSelWep = (selWep != WEAPON_UNARMED_HASH) ? selWep : curWep;
             G::Weapon(inv).equip(h, WEAPON_UNARMED_HASH, true);
             curWep = WEAPON_UNARMED_HASH;
             selWep = WEAPON_UNARMED_HASH;
             curIsWep = false;
             selIsWep = false;
             lastArmedMs = 0;
-            l1ForceUnarmedUntilMs = now + 260;
+            l1ForceUnarmedUntilMs = now + 500;
             wantHolsterNow = true;
             v64::logf("instant L1 holster -> SM64 (tap=%d)", (int)l1QuickTap);
         }
@@ -98,6 +113,7 @@ L1WeaponResult RigModeState::tickL1QuickSwitch(const Inv& inv, H h, PedWeaponTra
                  ((!curIsWep && selIsWep) || (!inGtaArmed && !curIsWep && l1QuickTap && lastDrawnWep != 0u))) {
             uint32_t targetWep = selIsWep ? selWep : lastDrawnWep;
             if (isRealWeaponHash(targetWep)) {
+                holsteredSelWep = 0u;
                 G::Weapon(inv).equip(h, targetWep, true);
                 curWep = targetWep;
                 curIsWep = true;
@@ -124,7 +140,8 @@ L1WeaponResult RigModeState::tickL1QuickSwitch(const Inv& inv, H h, PedWeaponTra
                           (curIsWep || selIsWep);
     if (rawArmed) lastArmedMs = now;
     res.armed = !inWaterDeep && !wantHolsterNow && (now >= l1ForceUnarmedUntilMs) &&
-                (rawArmed || (inGtaArmed && selWep != WEAPON_UNARMED_HASH && now < lastArmedMs + 120));
+                (rawArmed || (inGtaArmed && selWep != WEAPON_UNARMED_HASH &&
+                              selWep != holsteredSelWep && now < lastArmedMs + 120));
     res.unarmed = !res.armed;
     return res;
 }
@@ -141,7 +158,7 @@ RigTriggerResult RigModeState::evaluateRigTriggers(
     RigTriggerResult r{};
 
     const bool inWaterDeep = frame.hasWater && (foot.z < frame.waterZ - 0.30f);
-    const L1WeaponResult wepRes = tickL1QuickSwitch(inv, h, playerWeps, focus, isCutscene, inWaterDeep, now);
+    const L1WeaponResult wepRes = tickL1QuickSwitch(inv, h, playerWeps, input, focus, isCutscene, inWaterDeep, now);
     r.activeWep = wepRes.activeWep;
     r.curGrp = wepRes.curGrp;
     r.armed = wepRes.armed;
@@ -381,10 +398,9 @@ RigTriggerResult RigModeState::evaluateRigTriggers(
         doorCooldownUntilMs = now + 2000;
     }
 
+    const bool entInteracting = inv.call<H>(N::PED::_GET_ENTITY_PED_IS_INTERACTING_WITH, h).valid();
     r.gameInteracting = enteringVeh.valid() || itemIntTask || playerWeps.holdingToolProp ||
-                        r.climbingNow || r.openingDoor ||
-                        inv.call<H>(N::PED::_GET_ENTITY_PED_IS_INTERACTING_WITH, h).valid() ||
-                        r.minigameActive;
+                        r.climbingNow || r.openingDoor || entInteracting || r.minigameActive;
     if (r.gameInteracting && !r.climbingNow && !r.openingDoor) interactSawGameTask = true;
     if (r.armed) interactSawGameTask = false;
     if (r.minigameActive) interactHoldUntilMs = std::max(interactHoldUntilMs, now + 1500);
@@ -394,7 +410,9 @@ RigTriggerResult RigModeState::evaluateRigTriggers(
     if (pedRigUnlocked && interactSawGameTask && !r.gameInteracting && !rawInteract && now >= interactHoldUntilMs) {
         V pv = v(e.get_velocity());
         float hSpd = pv.ok() ? sqrtf(pv.x * pv.x + pv.y * pv.y) : 0.0f;
-        if (hSpd > 0.25f) interactSawGameTask = false;
+        if (hSpd > 0.25f || (!r.minigameActive && now >= interactHoldUntilMs + 1500)) {
+            interactSawGameTask = false;
+        }
     }
 
     // Do NOT cancel doorBreachUntilMs on Cross/A (input.a is GTA VI Sprint for shoulder-barging doors!)
@@ -404,6 +422,14 @@ RigTriggerResult RigModeState::evaluateRigTriggers(
         ladderProbeUntilMs = 0;
     }
 
+    r.interactMask = (rawInteract ? 1u : 0u) |
+                     (itemIntTask ? 2u : 0u) |
+                     (playerWeps.holdingToolProp ? 4u : 0u) |
+                     (entInteracting ? 8u : 0u) |
+                     (interactSawGameTask ? 16u : 0u) |
+                     (doorBreachActive ? 32u : 0u) |
+                     (ladderProbeActive ? 64u : 0u) |
+                     ((now < interactHoldUntilMs) ? 128u : 0u);
     r.interactMode = rawInteract || r.gameInteracting || ladderProbeActive || doorBreachActive ||
                      now < interactHoldUntilMs || (pedRigUnlocked && interactSawGameTask);
 
@@ -738,12 +764,12 @@ bool RigModeState::tickUnifiedRig(
     }
 
     if (frame.seq % 30 == 2) {
-        v64::logf("rig tick=%d gpu=%u depth=%u shadow=%u armed=%d aim=%d cr=%d cov=%d mini=%d tris=%d fov=%.2f dist=%.2f",
+        v64::logf("rig tick=%d gpu=%u depth=%u shadow=%u armed=%d aim=%d cr=%d cov=%d mini=%d im=0x%x tris=%d fov=%.2f dist=%.2f",
                   frame.seq, renderer.draws.load(std::memory_order_relaxed),
                   renderer.depthDraws.load(std::memory_order_relaxed),
                   renderer.shadowDraws.load(std::memory_order_relaxed),
                   (int)trig.armed, (int)aimingNow, (int)isCrouchedNow, (int)inGtaCover,
-                  (int)trig.minigameActive, frame.triangles, frame.fov, (foot - frame.eye).len());
+                  (int)trig.minigameActive, trig.interactMask, frame.triangles, frame.fov, (foot - frame.eye).len());
     }
     return true;
 }

@@ -13,6 +13,7 @@ struct InputPoller {
     int z = 0;
     int enterBtn = 0;
     int coverBtn = 0;
+    int l1Btn = 0;
     int l2Btn = 0;
     int r2Btn = 0;
     int camResetBtn = 0;
