@@ -17,6 +17,28 @@ float wrapPi(float a) {
     return a;
 }
 
+void triggerLiveEuphoriaRagdoll(const Inv& inv, H player, H ped, V pos, V pushDir) {
+    G::Ragdoll rag(inv);
+    rag.set_disabled(ped, false);
+    rag.clear_blocking_flags(ped, G::Ragdoll::kBlockingFlagsMask);
+    rag.set_on_collision(ped, true);
+    G::Ped tp(inv, ped);
+    tp.set_can_ragdoll(true);
+    tp.set_can_ragdoll_from_player_impact(true);
+    // Soft-clear active running/fleeing/scenario animations without T-posing
+    G::Task(inv).clear_ped_tasks(ped, true);
+    // Silent invisible horizontal DirAir (52) impulse (NOT vertical DirWaterHydrantLow 63!)
+    G::Entity te(inv, ped);
+    const int hpBefore = te.health();
+    const V dirN = vNorm(pushDir, {1.0f, 0.0f, 0.0f});
+    const V blastPos = pos - dirN * 0.30f + V{0.0f, 0.0f, 0.45f};
+    G::Fire(inv).add_owned_explosion(player, w(blastPos), G::ExplosionTag::DirAir,
+                                     1.0f, false, true, 0.0f);
+    if (hpBefore > 0 && te.health() < hpBefore) {
+        te.set_health(hpBefore, {}, false, false);
+    }
+}
+
 bool findBowserGrabTarget(const Inv& inv, G::World& world, H player, H partnerPed,
                           const DoorTracker& doors, V foot, float faceAngle,
                           H& outEnt, GrabKind& outKind, V& outPos, float& outDist) {
@@ -214,14 +236,9 @@ const char* OnFootState::tickSm64OnFoot(
             inv.call<void>(N::ENTITY::SET_ENTITY_NO_COLLISION_ENTITY, grabEnt, h, true);
 
             if (grabKind == GrabKind::Ped) {
-                // Trigger 100% REAL Euphoria ragdoll via silent 0-damage impulse (NEVER request_script
-                // or set_coords/set_rotation/disable_collision which T-pose GTA VI 1.0.2.1 peds!).
-                G::Ped tp(inv, grabEnt);
-                tp.set_can_ragdoll(true);
-                tp.set_can_ragdoll_from_player_impact(true);
-                G::Fire(inv).add_owned_explosion(h, w(grabPos + V{0, 0, 0.25f}),
-                                                 static_cast<G::ExplosionTag>(63),
-                                                 0.0f, false, true, 0.0f);
+                // Trigger 100% REAL Euphoria ragdoll even on sprinting/scenario/animated peds!
+                const V pushFromMario = vNorm(grabPos - foot, {1.0f, 0.0f, 0.0f});
+                triggerLiveEuphoriaRagdoll(inv, h, grabEnt, grabPos, pushFromMario);
             } else if (grabKind == GrabKind::Object) {
                 inv.call<void>(N::ENTITY::SET_ENTITY_DYNAMIC, grabEnt, true);
                 inv.call<void>(N::PHYSICS::ACTIVATE_PHYSICS, grabEnt);
@@ -623,24 +640,20 @@ const char* OnFootState::tickSm64OnFoot(
                 const float vSpd = gentleDrop ? 1.5f : (3.5f + 11.5f * spinNorm);
                 const V launchVel = launchDir * hSpd + V{0, 0, vSpd};
 
+                bool launchedRag = false;
                 if (tgt.valid()) {
                     G::Entity te(inv, tgt);
                     if (te.exists()) {
                         te.set_has_gravity(true);
                         te.set_frozen(false);
                         if (kind == GrabKind::Ped) {
-                            G::Ped tp(inv, tgt);
-                            tp.set_can_ragdoll(true);
-                            tp.set_can_ragdoll_from_player_impact(true);
-                            // Keep real Euphoria ragdoll (NEVER call Ragdoll::request_script which T-poses!).
-                            if (!gentleDrop && !G::Ragdoll(inv).is_ragdoll(tgt)) {
+                            launchedRag = G::Ragdoll(inv).is_ragdoll(tgt);
+                            if (!gentleDrop && !launchedRag) {
                                 V tpPos = v(te.coords());
                                 if (tpPos.ok()) {
-                                    G::Fire(inv).add_owned_explosion(
-                                        h, w(tpPos - launchDir * 0.40f),
-                                        static_cast<G::ExplosionTag>(63),
-                                        0.0f, false, true, 0.0f);
+                                    triggerLiveEuphoriaRagdoll(inv, h, tgt, tpPos, launchDir);
                                 }
+                                launchedRag = G::Ragdoll(inv).is_ragdoll(tgt);
                             }
                         } else if (kind == GrabKind::Object) {
                             inv.call<void>(N::ENTITY::SET_ENTITY_DYNAMIC, tgt, true);
@@ -660,8 +673,8 @@ const char* OnFootState::tickSm64OnFoot(
                         sim.audio.playGlobal(audio::SOUND_MARIO_HERE_WE_GO);
                     }
                 }
-                v64::logf("bowser throw! kind=%d drop=%d spin=%.2f hSpd=%.1f vSpd=%.1f",
-                          (int)kind, (int)gentleDrop, spinAbs, hSpd, vSpd);
+                v64::logf("bowser throw! kind=%d rag=%d drop=%d spin=%.2f hSpd=%.1f vSpd=%.1f",
+                          (int)kind, (int)launchedRag, (int)gentleDrop, spinAbs, hSpd, vSpd);
                 bowserGrab.target = {};
                 bowserGrab.angleVel = 0.0f;
                 bowserGrab.phase = GrabPhase::Releasing;
@@ -880,23 +893,24 @@ const char* OnFootState::tickSm64OnFoot(
                                V{0, 0, bowserGrab.liftHeight + spinRatio * 0.75f};
 
             if (bowserGrab.kind == GrabKind::Ped) {
-                // Keep NPC in lively Euphoria ragdoll throughout the hold/spin (NEVER set_coords/set_rotation!)
+                // Keep NPC in lively Euphoria ragdoll throughout the hold/spin (NEVER set_coords/set_rotation once ragdolled!)
                 const V curPos = v(te.coords());
-                if (now >= bowserGrab.lastRagdollPulseMs + 450 && !G::Ragdoll(inv).is_ragdoll(bowserGrab.target)) {
+                const bool isRagNow = G::Ragdoll(inv).is_ragdoll(bowserGrab.target);
+                if (!isRagNow && now >= bowserGrab.lastRagdollPulseMs + 120) {
                     bowserGrab.lastRagdollPulseMs = now;
-                    G::Ped tp(inv, bowserGrab.target);
-                    tp.set_can_ragdoll(true);
-                    tp.set_can_ragdoll_from_player_impact(true);
                     if (curPos.ok()) {
-                        G::Fire(inv).add_owned_explosion(h, w(curPos + V{0, 0, 0.15f}),
-                                                         static_cast<G::ExplosionTag>(63),
-                                                         0.0f, false, true, 0.0f);
+                        triggerLiveEuphoriaRagdoll(inv, h, bowserGrab.target, curPos, fwd);
                     }
                 }
                 if (curPos.ok()) {
                     const V err = orbitPos - curPos;
+                    // If a sprinting/animated ped hasn't entered ragdoll yet on tick 0-1 and tries to flee,
+                    // tether them back so they can NEVER run out of Mario's grasp!
+                    if (!isRagNow && err.len() > 1.80f) {
+                        te.set_coords(w(orbitPos));
+                    }
                     const V tangVel = tang * (bowserGrab.angleVel * 30.0f * bowserGrab.orbitRadius);
-                    V pullVel = err * 18.0f + tangVel * 0.75f + V{0, 0, 0.45f};
+                    V pullVel = err * 22.0f + tangVel * 0.85f + V{0.0f, 0.0f, 0.35f};
                     const float pMag = pullVel.len();
                     if (pMag > 48.0f) pullVel = pullVel * (48.0f / pMag);
                     te.set_velocity(w(pullVel));
