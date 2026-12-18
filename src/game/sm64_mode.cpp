@@ -100,7 +100,6 @@ void OnFootState::cancelBowserGrab(const Inv& inv) {
         (bowserGrab.phase == GrabPhase::Grabbing || bowserGrab.phase == GrabPhase::Holding)) {
         G::Entity te(inv, bowserGrab.target);
         if (te.exists()) {
-            te.set_entity_collision(true, true, false);
             te.set_has_gravity(true);
             te.set_frozen(false);
         }
@@ -175,12 +174,15 @@ const char* OnFootState::tickSm64OnFoot(
         }
     }
 
-    // Post-release hyper-launch velocity reinforcement (keeps Euphoria ragdoll & vehicles flying full speed!)
+    // 1-tick post-release velocity check ONLY if physics damped tick 0 (never overrides a wall impact!)
     if (bowserGrab.launchBoostTicks > 0 && bowserGrab.launchedEnt.valid()) {
         --bowserGrab.launchBoostTicks;
         G::Entity le(inv, bowserGrab.launchedEnt);
         if (le.exists()) {
-            le.set_velocity(w(bowserGrab.launchVel));
+            V curV = v(le.get_velocity());
+            if (!curV.ok() || curV.len() < bowserGrab.launchVel.len() * 0.45f) {
+                le.set_velocity(w(bowserGrab.launchVel));
+            }
         } else {
             bowserGrab.launchBoostTicks = 0;
             bowserGrab.launchedEnt = {};
@@ -205,19 +207,25 @@ const char* OnFootState::tickSm64OnFoot(
         if (findBowserGrabTarget(inv, world, h, partner.partnerPed, doors, foot,
                                  sim.mario.faceAngle, grabEnt, grabKind, grabPos, grabDist)) {
             G::Entity te(inv, grabEnt);
+            te.set_frozen(false);
+            te.set_has_gravity(false);
+            // Keep FULL world collision ON (so ragdolls & cars splatter/smash realistically!)
+            // and only suppress collision against Mario's ped this frame.
+            inv.call<void>(N::ENTITY::SET_ENTITY_NO_COLLISION_ENTITY, grabEnt, h, true);
+
             if (grabKind == GrabKind::Ped) {
-                G::Task(inv).clear_ped_tasks_immediately(grabEnt, true, true);
+                // Trigger 100% REAL Euphoria ragdoll via silent 0-damage impulse (NEVER request_script
+                // or set_coords/set_rotation/disable_collision which T-pose GTA VI 1.0.2.1 peds!).
                 G::Ped tp(inv, grabEnt);
                 tp.set_can_ragdoll(true);
                 tp.set_can_ragdoll_from_player_impact(true);
+                G::Fire(inv).add_owned_explosion(h, w(grabPos + V{0, 0, 0.25f}),
+                                                 static_cast<G::ExplosionTag>(63),
+                                                 0.0f, false, true, 0.0f);
             } else if (grabKind == GrabKind::Object) {
                 inv.call<void>(N::ENTITY::SET_ENTITY_DYNAMIC, grabEnt, true);
                 inv.call<void>(N::PHYSICS::ACTIVATE_PHYSICS, grabEnt);
             }
-            te.set_frozen(false);
-            te.set_has_gravity(false);
-            te.set_entity_collision(false, true, false);
-            te.set_velocity({0, 0, 0});
 
             const V toEnt = grabPos - foot;
             const float startYaw = (toEnt.x * toEnt.x + toEnt.y * toEnt.y > 0.01f)
@@ -228,9 +236,9 @@ const char* OnFootState::tickSm64OnFoot(
             bowserGrab.target = grabEnt;
             bowserGrab.startPos = grabPos;
             bowserGrab.orbitRadius = (grabKind == GrabKind::Vehicle)
-                                         ? std::clamp(grabDist, 2.25f, 3.25f)
-                                         : (grabKind == GrabKind::Object ? 1.45f : 1.35f);
-            bowserGrab.liftHeight = (grabKind == GrabKind::Vehicle) ? 1.40f : 0.95f;
+                                         ? std::clamp(grabDist, 2.35f, 3.35f)
+                                         : (grabKind == GrabKind::Object ? 1.50f : 1.45f);
+            bowserGrab.liftHeight = (grabKind == GrabKind::Vehicle) ? 1.60f : 1.10f;
             bowserGrab.spinYaw = bowserGrab.prevSpinYaw = startYaw;
             bowserGrab.angleVel = 0.0f;
             bowserGrab.stickPrevYaw = 0.0f;
@@ -239,10 +247,11 @@ const char* OnFootState::tickSm64OnFoot(
             bowserGrab.phaseTicks = 0;
             bowserGrab.idleTicks = 0;
             bowserGrab.grabStartMs = now;
+            bowserGrab.lastRagdollPulseMs = now;
             bowserGrab.heldMode = true;
             sim.hasPrevPose = false;
             if (!usePeach) sim.audio.playGlobal(audio::SOUND_MARIO_HRMM);
-            v64::logf("bowser grab ON: kind=%d dist=%.2f radius=%.2f",
+            v64::logf("bowser grab ON: kind=%d dist=%.2f radius=%.2f (live euphoria)",
                       (int)grabKind, grabDist, bowserGrab.orbitRadius);
         }
     }
@@ -617,23 +626,20 @@ const char* OnFootState::tickSm64OnFoot(
                 if (tgt.valid()) {
                     G::Entity te(inv, tgt);
                     if (te.exists()) {
-                        te.set_entity_collision(true, true, false);
                         te.set_has_gravity(true);
                         te.set_frozen(false);
                         if (kind == GrabKind::Ped) {
                             G::Ped tp(inv, tgt);
                             tp.set_can_ragdoll(true);
                             tp.set_can_ragdoll_from_player_impact(true);
-                            if (!gentleDrop) {
-                                (void)G::Ragdoll(inv).request_script(tgt, 3500, 7000, 0);
-                                if (spinNorm > 0.25f) {
-                                    V tpPos = v(te.coords());
-                                    if (tpPos.ok()) {
-                                        G::Fire(inv).add_owned_explosion(
-                                            h, w(tpPos - launchDir * 0.45f),
-                                            static_cast<G::ExplosionTag>(63),
-                                            0.0f, false, true, 0.0f);
-                                    }
+                            // Keep real Euphoria ragdoll (NEVER call Ragdoll::request_script which T-poses!).
+                            if (!gentleDrop && !G::Ragdoll(inv).is_ragdoll(tgt)) {
+                                V tpPos = v(te.coords());
+                                if (tpPos.ok()) {
+                                    G::Fire(inv).add_owned_explosion(
+                                        h, w(tpPos - launchDir * 0.40f),
+                                        static_cast<G::ExplosionTag>(63),
+                                        0.0f, false, true, 0.0f);
                                 }
                             }
                         } else if (kind == GrabKind::Object) {
@@ -643,7 +649,7 @@ const char* OnFootState::tickSm64OnFoot(
                         te.set_velocity(w(launchVel));
                         bowserGrab.launchedEnt = tgt;
                         bowserGrab.launchVel = launchVel;
-                        bowserGrab.launchBoostTicks = (kind == GrabKind::Ped) ? 4 : 2;
+                        bowserGrab.launchBoostTicks = 1;
                     }
                 }
 
@@ -856,26 +862,60 @@ const char* OnFootState::tickSm64OnFoot(
     if (accum >= (1.0 / 30.0)) accum = fmod(accum, 1.0 / 30.0);
     const float alpha = std::clamp((float)(accum * 30.0), 0.0f, 1.0f);
 
-    // 60+ FPS silky-smooth interpolated entity orbit around Mario during Bowser-Spin!
+    // 60+ FPS silky-smooth live-physics velocity-spring orbit around Mario (preserves 100% real Euphoria ragdoll!)
     if ((bowserGrab.phase == GrabPhase::Grabbing || bowserGrab.phase == GrabPhase::Holding) &&
         bowserGrab.target.valid()) {
         G::Entity te(inv, bowserGrab.target);
         if (te.exists()) {
+            // Suppress collision ONLY against Mario's ped this frame; keep full world/wall/car collision active!
+            inv.call<void>(N::ENTITY::SET_ENTITY_NO_COLLISION_ENTITY, bowserGrab.target, h, true);
+            te.set_has_gravity(false);
+
             const float renderYaw = bowserGrab.prevSpinYaw +
                                     wrapPi(bowserGrab.spinYaw - bowserGrab.prevSpinYaw) * alpha;
             const V fwd = {sinf(renderYaw), -cosf(renderYaw), 0.0f};
+            const V tang = {cosf(renderYaw), sinf(renderYaw), 0.0f};
             const float spinRatio = std::clamp(fabsf(bowserGrab.angleVel) / 0.45f, 0.0f, 1.15f);
-            V orbitPos = foot + fwd * bowserGrab.orbitRadius +
-                         V{0, 0, bowserGrab.liftHeight + spinRatio * 0.85f};
-            if (bowserGrab.phase == GrabPhase::Grabbing) {
-                const float t = std::clamp(((float)bowserGrab.phaseTicks + alpha) / 7.0f, 0.0f, 1.0f);
-                orbitPos = bowserGrab.startPos + (orbitPos - bowserGrab.startPos) * t;
+            const V orbitPos = foot + fwd * bowserGrab.orbitRadius +
+                               V{0, 0, bowserGrab.liftHeight + spinRatio * 0.75f};
+
+            if (bowserGrab.kind == GrabKind::Ped) {
+                // Keep NPC in lively Euphoria ragdoll throughout the hold/spin (NEVER set_coords/set_rotation!)
+                const V curPos = v(te.coords());
+                if (now >= bowserGrab.lastRagdollPulseMs + 450 && !G::Ragdoll(inv).is_ragdoll(bowserGrab.target)) {
+                    bowserGrab.lastRagdollPulseMs = now;
+                    G::Ped tp(inv, bowserGrab.target);
+                    tp.set_can_ragdoll(true);
+                    tp.set_can_ragdoll_from_player_impact(true);
+                    if (curPos.ok()) {
+                        G::Fire(inv).add_owned_explosion(h, w(curPos + V{0, 0, 0.15f}),
+                                                         static_cast<G::ExplosionTag>(63),
+                                                         0.0f, false, true, 0.0f);
+                    }
+                }
+                if (curPos.ok()) {
+                    const V err = orbitPos - curPos;
+                    const V tangVel = tang * (bowserGrab.angleVel * 30.0f * bowserGrab.orbitRadius);
+                    V pullVel = err * 18.0f + tangVel * 0.75f + V{0, 0, 0.45f};
+                    const float pMag = pullVel.len();
+                    if (pMag > 48.0f) pullVel = pullVel * (48.0f / pMag);
+                    te.set_velocity(w(pullVel));
+                }
+            } else {
+                // Vehicles & dynamic props: live velocity-spring with full world smash collision + centrifugal tilt!
+                const V curPos = v(te.coords());
+                if (curPos.ok()) {
+                    const V err = orbitPos - curPos;
+                    const V tangVel = tang * (bowserGrab.angleVel * 30.0f * bowserGrab.orbitRadius);
+                    V pullVel = err * 16.0f + tangVel * 0.70f + V{0, 0, 0.35f};
+                    const float pMag = pullVel.len();
+                    if (pMag > 48.0f) pullVel = pullVel * (48.0f / pMag);
+                    te.set_velocity(w(pullVel));
+                }
+                const float bankPitch = spinRatio * 0.65f;
+                const float bankRoll = ((bowserGrab.angleVel >= 0.0f) ? -1.0f : 1.0f) * spinRatio * 0.40f;
+                te.set_rotation_rad(w(V{bankPitch, bankRoll, wrapPi(renderYaw + kPi)}), 2, false);
             }
-            te.set_coords(w(orbitPos));
-            te.set_velocity({0, 0, 0});
-            const float bankPitch = spinRatio * 1.10f;
-            const float bankRoll = ((bowserGrab.angleVel >= 0.0f) ? -1.0f : 1.0f) * spinRatio * 0.45f;
-            te.set_rotation_rad(w(V{bankPitch, bankRoll, wrapPi(renderYaw + kPi)}), 2, false);
         }
     }
 

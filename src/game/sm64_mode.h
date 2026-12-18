@@ -32,6 +32,7 @@ struct BowserGrabState {
     int phaseTicks = 0;
     int idleTicks = 0;
     ULONGLONG grabStartMs = 0;
+    ULONGLONG lastRagdollPulseMs = 0;
     bool heldMode = false;
     bool prevR2 = false;
     bool prevB = false;
@@ -53,6 +54,7 @@ struct BowserGrabState {
         hasStickPrev = heldMode = prevR2 = prevB = false;
         phaseTicks = idleTicks = 0;
         grabStartMs = 0;
+        lastRagdollPulseMs = 0;
         launchedEnt = {};
         launchVel = {};
         launchBoostTicks = 0;
