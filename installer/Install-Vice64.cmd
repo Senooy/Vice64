@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
 chcp 65001 >nul 2>&1
-title Vice64 0.9.0 - Installateur 1-Click pour VODKA 0.7.7
+title Vice64 0.9.0 - 1-Click Installer for VODKA 0.7.7+
 set "V64_SCRIPT_PATH=%~f0"
 set "V64_BUNDLE_DIR=%~dp0"
 set "V64_NONINTERACTIVE=0"
@@ -29,12 +29,12 @@ set "PS_EXE=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
 if not exist "%PS_EXE%" set "PS_EXE=powershell.exe"
 rem Clear PSModulePath so Windows PowerShell 5.1 never loads incompatible PowerShell 7 modules.
 set "PSModulePath="
-"%PS_EXE%" -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; [Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false); $p=$env:V64_SCRIPT_PATH; $src=[System.IO.File]::ReadAllText($p, [System.Text.Encoding]::UTF8); $m='#__VICE64_'+'PS_START__'; $i=$src.IndexOf($m); if($i -lt 0){throw 'Payload PowerShell introuvable dans Install-Vice64.cmd.'}; $code=$src.Substring($i+$m.Length); & ([scriptblock]::Create($code))"
+"%PS_EXE%" -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; [Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false); $p=$env:V64_SCRIPT_PATH; $src=[System.IO.File]::ReadAllText($p, [System.Text.Encoding]::UTF8); $m='#__VICE64_'+'PS_START__'; $i=$src.IndexOf($m); if($i -lt 0){throw 'PowerShell payload not found in Install-Vice64.cmd.'}; $code=$src.Substring($i+$m.Length); & ([scriptblock]::Create($code))"
 set "V64_EXIT=%ERRORLEVEL%"
 if not "%V64_EXIT%"=="0" (
     if "%V64_NONINTERACTIVE%"=="0" (
         echo.
-        echo [ERREUR] L'installateur Vice64 s'est termine avec le code %V64_EXIT%.
+        echo [ERROR] Vice64 installer exited with code %V64_EXIT%.
         pause
     )
 )
@@ -148,7 +148,7 @@ function Read-PromptLine {
 }
 
 function Wait-ForEnter {
-    param([string]$Message = 'Appuyez sur Entree pour continuer...')
+    param([string]$Message = 'Press Enter to continue...')
     if (-not (Test-IsInteractiveConsole)) { return }
     Write-Host ''
     $null = Read-PromptLine "  $Message"
@@ -156,7 +156,7 @@ function Wait-ForEnter {
 
 function Show-Banner {
     Clear-ScreenSafe
-    try { $Host.UI.RawUI.WindowTitle = "Vice64 $VICE64_VERSION - Installateur 1-Click VODKA 0.7.7" } catch {}
+    try { $Host.UI.RawUI.WindowTitle = "Vice64 $VICE64_VERSION - 1-Click Installer for VODKA 0.7.7+" } catch {}
     Write-Host ''
     Write-Host '  ======================================================================' -ForegroundColor Red
     Write-Host '   __      __  _____   _____   ______     __    _  _' -ForegroundColor Yellow
@@ -166,10 +166,10 @@ function Show-Banner {
     Write-Host '      \  /     _| |_ | |____  | |____  | (_) |    | |' -ForegroundColor Yellow
     Write-Host '       \/     |_____| \_____| |______|  \___/     |_|' -ForegroundColor Yellow
     Write-Host ''
-    Write-Host "      Vice64 v$VICE64_VERSION  -  Super Mario 64 + Peach dans GTA VI (VODKA 0.7.7)" -ForegroundColor White
-    Write-Host '         Installateur 1-Click (sans .exe non signe, compatible VISE)' -ForegroundColor Gray
+    Write-Host "      Vice64 v$VICE64_VERSION  -  Super Mario 64 & Peach for GTA VI (VODKA 0.7.7+)" -ForegroundColor White
+    Write-Host '         1-Click Installer (no unsigned .exe, safe VISE coexistence)' -ForegroundColor Gray
     Write-Host '  ======================================================================' -ForegroundColor Red
-    Write-Host "  Dossier pack : $BundleDir" -ForegroundColor DarkGray
+    Write-Host "  Bundle folder: $BundleDir" -ForegroundColor DarkGray
     Write-Host ''
 }
 
@@ -190,7 +190,7 @@ function Write-Warn {
 
 function Write-Err {
     param([string]$Text)
-    Write-Host "  [ERREUR] $Text" -ForegroundColor Red
+    Write-Host "  [ERROR] $Text" -ForegroundColor Red
 }
 
 # ---------------------------------------------------------------------------
@@ -305,16 +305,16 @@ function Test-PayloadReady {
 }
 
 function Show-MissingPayloadMessage {
-    Write-Err 'Fichiers Vice64 introuvables a cote de Install-Vice64.cmd (payload\vice64\plugins\Vice64.asi manquant) !'
+    Write-Err 'Vice64 payload files not found next to Install-Vice64.cmd (missing payload\vice64\plugins\Vice64.asi)!'
     Write-Host ''
     if (Test-LooksLikeTempZip) {
-        Write-Host '  Vous avez probablement lance Install-Vice64.cmd directement depuis le fichier ZIP.' -ForegroundColor Yellow
+        Write-Host '  You likely ran Install-Vice64.cmd directly from inside the ZIP archive.' -ForegroundColor Yellow
     } else {
-        Write-Host '  Avez-vous ouvert Install-Vice64.cmd directement dans le ZIP,' -ForegroundColor Yellow
-        Write-Host '  ou deplace Install-Vice64.cmd sans le dossier "payload" ?' -ForegroundColor Yellow
+        Write-Host '  Did you open Install-Vice64.cmd directly from inside the ZIP,' -ForegroundColor Yellow
+        Write-Host '  or move Install-Vice64.cmd without the "payload" folder?' -ForegroundColor Yellow
     }
-    Write-Host '  -> Faites clic droit sur le ZIP -> "Extraire tout..." ("Extract All..."),' -ForegroundColor Yellow
-    Write-Host '     ouvrez le dossier extrait, puis double-cliquez sur Install-Vice64.cmd.' -ForegroundColor Yellow
+    Write-Host '  -> Right-click the ZIP -> "Extract All...",' -ForegroundColor Yellow
+    Write-Host '     open the extracted folder, then double-click Install-Vice64.cmd.' -ForegroundColor Yellow
 }
 
 function Get-PluginsDirFromViseIni {
@@ -386,13 +386,13 @@ function Wait-ForVodkaClosed {
         }
         $info = ($running | ForEach-Object { "$($_.Name) (PID $($_.Pid))" }) -join ', '
         Write-Host ''
-        Write-Warn "VODKA est actuellement en cours d'execution : $info"
-        Write-Host '      Fermez le jeu (vodka.exe) avant de continuer pour eviter les fichiers verrouilles.' -ForegroundColor Yellow
+        Write-Warn "VODKA is currently running: $info"
+        Write-Host '      Please close the game (vodka.exe) before continuing to avoid locked files.' -ForegroundColor Yellow
         if (-not $Interactive) {
             return $false
         }
-        $ans = Read-PromptLine '  Appuyez sur Entree apres avoir ferme vodka.exe (ou tapez C pour annuler) : '
-        if ($null -eq $ans -or $ans.Trim() -ieq 'c' -or $ans.Trim() -ieq 'cancel' -or $ans.Trim() -ieq 'annuler') {
+        $ans = Read-PromptLine '  Press Enter after closing vodka.exe (or type C to cancel): '
+        if ($null -eq $ans -or $ans.Trim() -ieq 'c' -or $ans.Trim() -ieq 'cancel') {
             return $false
         }
     }
@@ -437,7 +437,7 @@ function Find-VodkaCandidates {
 
     # Priority 2: %LOCALAPPDATA%\VODKA (default VODKA Setup install)
     if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
-        & $tryAdd (Join-Path $env:LOCALAPPDATA 'VODKA') 'Installation VODKA par defaut'
+        & $tryAdd (Join-Path $env:LOCALAPPDATA 'VODKA') 'Default VODKA install'
     }
 
     # Priority 3: Running vodka-launcher.exe path
@@ -456,20 +456,17 @@ function Find-VodkaCandidates {
             }
             if (-not [string]::IsNullOrWhiteSpace($lExe)) {
                 $lDir = Split-Path -Parent $lExe
-                & $tryAdd $lDir 'vodka-launcher.exe en cours'
+                & $tryAdd $lDir 'Running vodka-launcher.exe'
                 & $tryAdd (Join-Path $lDir 'app') 'vodka-launcher.exe\app'
             }
         }
     } catch {}
 
-    # Priority 4: D:\ViceLauncher\ports\vodka\app
-    & $tryAdd 'D:\ViceLauncher\ports\vodka\app' 'ViceLauncher'
-
     return @($list)
 }
 
 function Show-FolderBrowserDialog {
-    param([string]$Description = 'Selectionnez votre dossier VODKA (contenant vodka.exe)')
+    param([string]$Description = 'Select your VODKA folder (containing vodka.exe)')
     try {
         Add-Type -AssemblyName System.Windows.Forms -ErrorAction Stop
         $owner = New-Object System.Windows.Forms.Form
@@ -491,7 +488,7 @@ function Show-FolderBrowserDialog {
             $owner.Dispose()
         }
     } catch {
-        Write-Warn 'Boite de dialogue indisponible dans cette session. Collez ou glissez-deposez le chemin du dossier.'
+        Write-Warn 'Folder dialog unavailable in this session. Paste or drag-and-drop the folder path.'
     }
     return ''
 }
@@ -506,8 +503,8 @@ function Show-RomFileDialog {
         $owner.ShowInTaskbar = $false
 
         $dlg = New-Object System.Windows.Forms.OpenFileDialog
-        $dlg.Title = 'Selectionnez votre ROM Super Mario 64 (US) - .z64 / .v64 / .n64'
-        $dlg.Filter = 'ROM Nintendo 64 (*.z64;*.v64;*.n64)|*.z64;*.v64;*.n64|Tous les fichiers (*.*)|*.*'
+        $dlg.Title = 'Select your Super Mario 64 (US) ROM - .z64 / .v64 / .n64'
+        $dlg.Filter = 'Nintendo 64 ROM (*.z64;*.v64;*.n64)|*.z64;*.v64;*.n64|All files (*.*)|*.*'
         $dlg.CheckFileExists = $true
         try {
             $res = $dlg.ShowDialog($owner)
@@ -519,7 +516,7 @@ function Show-RomFileDialog {
             $owner.Dispose()
         }
     } catch {
-        Write-Warn 'Selecteur de fichier indisponible. Collez ou glissez-deposez le chemin de votre ROM.'
+        Write-Warn 'File picker unavailable. Paste or drag-and-drop your ROM path.'
     }
     return ''
 }
@@ -531,7 +528,7 @@ function Resolve-VodkaDirectoryInput {
     )
     $cleaned = Sanitize-UserPath $RawPath
     if ([string]::IsNullOrWhiteSpace($cleaned)) {
-        Write-Err 'Chemin vide.'
+        Write-Err 'Empty path.'
         return ''
     }
     if ([System.IO.File]::Exists($cleaned)) {
@@ -539,7 +536,7 @@ function Resolve-VodkaDirectoryInput {
     }
     $norm = Normalize-DirPath $cleaned
     if ([string]::IsNullOrWhiteSpace($norm) -or -not [System.IO.Directory]::Exists($norm)) {
-        Write-Err "Le dossier n'existe pas : $RawPath"
+        Write-Err "Folder does not exist: $RawPath"
         return ''
     }
 
@@ -548,71 +545,71 @@ function Resolve-VodkaDirectoryInput {
         $appSub = Join-Path $norm 'app'
         if ([System.IO.File]::Exists((Join-Path $appSub 'vodka.exe'))) {
             $norm = Normalize-DirPath $appSub
-            Write-Info "Dossier app\ detecte -> utilisation de $norm"
+            Write-Info "Detected app\ subfolder -> using $norm"
         }
     }
 
     if ([System.IO.File]::Exists((Join-Path $norm 'vodka.exe'))) {
-        Write-Ok "Dossier VODKA verifie : $norm"
+        Write-Ok "Verified VODKA folder: $norm"
         return $norm
     }
 
     if ([System.IO.File]::Exists((Join-Path $norm $MANIFEST_NAME))) {
-        Write-Ok "Installation Vice64 detectee dans : $norm"
+        Write-Ok "Detected Vice64 installation in: $norm"
         return $norm
     }
 
     if ($AllowMissingExeConfirm) {
-        Write-Warn "vodka.exe n'a pas ete trouve dans : $norm"
-        $ans = Read-PromptLine '  Continuer quand meme avec ce dossier ? [o/N] : '
-        if ($null -ne $ans -and $ans.Trim() -match '^[OoYy]') {
+        Write-Warn "vodka.exe was not found in: $norm"
+        $ans = Read-PromptLine '  Continue with this folder anyway? [y/N]: '
+        if ($null -ne $ans -and $ans.Trim() -match '^[Yy]') {
             return $norm
         }
         return ''
     }
 
-    Write-Warn "vodka.exe introuvable dans '$norm' (continuation via chemin explicite)."
+    Write-Warn "vodka.exe not found in '$norm' (continuing via explicit path)."
     return $norm
 }
 
 function Select-VodkaFolderInteractive {
     param([string]$Mode = 'install')
 
-    Write-Info 'Recherche automatique de votre installation VODKA...'
+    Write-Info 'Auto-detecting your VODKA installation...'
     $candidates = @(Find-VodkaCandidates)
 
     while ($true) {
         Write-Host ''
         if ($candidates.Count -gt 0) {
-            Write-Host '  Dossier(s) VODKA detecte(s) :' -ForegroundColor White
+            Write-Host '  Detected VODKA folder(s):' -ForegroundColor White
             for ($i = 0; $i -lt $candidates.Count; $i++) {
                 $c = $candidates[$i]
                 $tags = [System.Collections.Generic.List[string]]::new()
                 $tags.Add($c.Source)
                 if ($c.ViseInstalled)   { $tags.Add('VISE present') }
-                if ($c.Vice64Installed) { $tags.Add('Vice64 installe') }
+                if ($c.Vice64Installed) { $tags.Add('Vice64 installed') }
                 $tagStr = "[$($tags -join ' | ')]"
                 $col = if ($c.Vice64Installed) { 'Green' } else { 'Cyan' }
                 Write-Host ("    [{0}] {1}  " -f ($i + 1), $c.DirPath) -NoNewline -ForegroundColor White
                 Write-Host $tagStr -ForegroundColor $col
             }
             Write-Host ''
-            Write-Host '  Appuyez sur Entree pour choisir [1], tapez un numero, [B] pour parcourir,' -ForegroundColor Gray
-            Write-Host '  collez/glissez un dossier, ou tapez [0] pour annuler.' -ForegroundColor Gray
+            Write-Host '  Press Enter to select [1], type a number, [B] to browse,' -ForegroundColor Gray
+            Write-Host '  paste/drag a folder path, or type [0] to cancel.' -ForegroundColor Gray
         } else {
-            Write-Warn 'Aucun dossier VODKA detecte automatiquement.'
+            Write-Warn 'No VODKA folder detected automatically.'
             Write-Host ''
-            Write-Host '  Tapez [B] pour ouvrir le selecteur de dossier, collez/glissez votre dossier VODKA,' -ForegroundColor Gray
-            Write-Host '  ou tapez [0] pour annuler.' -ForegroundColor Gray
+            Write-Host '  Type [B] to open the folder browser, paste/drag your VODKA folder,' -ForegroundColor Gray
+            Write-Host '  or type [0] to cancel.' -ForegroundColor Gray
         }
         Write-Host ''
 
-        $prompt = if ($candidates.Count -gt 0) { '  Dossier VODKA [Entree = 1] > ' } else { '  Dossier VODKA [B = parcourir] > ' }
+        $prompt = if ($candidates.Count -gt 0) { '  VODKA folder [Enter = 1] > ' } else { '  VODKA folder [B = browse] > ' }
         $raw = Read-PromptLine $prompt
         if ($null -eq $raw) { return '' }
         $trimmed = $raw.Trim()
 
-        if ($trimmed -eq '0' -or $trimmed -ieq 'q' -or $trimmed -ieq 'cancel' -or $trimmed -ieq 'annuler') {
+        if ($trimmed -eq '0' -or $trimmed -ieq 'q' -or $trimmed -ieq 'cancel') {
             return ''
         }
 
@@ -624,7 +621,7 @@ function Select-VodkaFolderInteractive {
                 $chosen = Show-FolderBrowserDialog
                 if ([string]::IsNullOrWhiteSpace($chosen)) { continue }
             }
-        } elseif ($trimmed -ieq 'b' -or $trimmed -ieq 'browse' -or $trimmed -ieq 'parcourir') {
+        } elseif ($trimmed -ieq 'b' -or $trimmed -ieq 'browse') {
             $chosen = Show-FolderBrowserDialog
             if ([string]::IsNullOrWhiteSpace($chosen)) { continue }
         } elseif ($trimmed -match '^\d+$') {
@@ -632,7 +629,7 @@ function Select-VodkaFolderInteractive {
             if ($idx -ge 0 -and $idx -lt $candidates.Count) {
                 $chosen = $candidates[$idx].DirPath
             } else {
-                Write-Warn "Choix invalide '$trimmed'. Choisissez 1..$($candidates.Count) ou collez un chemin."
+                Write-Warn "Invalid choice '$trimmed'. Enter 1..$($candidates.Count) or paste a path."
                 continue
             }
         } else {
@@ -672,7 +669,7 @@ function Import-Sm64Rom {
     $cleaned = Sanitize-UserPath $SourcePath
     if ([string]::IsNullOrWhiteSpace($cleaned) -or -not [System.IO.File]::Exists($cleaned)) {
         if (-not $QuietOnMismatch) {
-            Write-Err "Fichier ROM introuvable : $SourcePath"
+            Write-Err "ROM file not found: $SourcePath"
         }
         return $false
     }
@@ -680,7 +677,7 @@ function Import-Sm64Rom {
     $fi = [System.IO.FileInfo]::new($cleaned)
     if ($fi.Length -ne $ROM_EXPECTED_SIZE) {
         if (-not $QuietOnMismatch) {
-            Write-Err ("Taille invalide : {0:N0} octets (attendu : {1:N0} octets = 8 Mo)." -f $fi.Length, $ROM_EXPECTED_SIZE)
+            Write-Err ("Invalid size: {0:N0} bytes (expected: {1:N0} bytes = 8 MB)." -f $fi.Length, $ROM_EXPECTED_SIZE)
         }
         return $false
     }
@@ -690,10 +687,10 @@ function Import-Sm64Rom {
     $format = ''
 
     if ($b0 -eq 0x80 -and $b1 -eq 0x37 -and $b2 -eq 0x12 -and $b3 -eq 0x40) {
-        $format = '.z64 (Big-Endian natif)'
+        $format = '.z64 (native Big-Endian)'
     } elseif ($b0 -eq 0x37 -and $b1 -eq 0x80 -and $b2 -eq 0x40 -and $b3 -eq 0x12) {
-        $format = '.v64 (Byte-Swapped -> conversion auto en .z64)'
-        Write-Info "Format $format..."
+        $format = '.v64 (Byte-Swapped -> auto-converting to .z64)'
+        Write-Info "Detected $format..."
         if (Initialize-RomSwapHelper) {
             [Vice64RomSwapHelper]::Swap16($bytes)
         } else {
@@ -702,8 +699,8 @@ function Import-Sm64Rom {
             }
         }
     } elseif ($b0 -eq 0x40 -and $b1 -eq 0x12 -and $b2 -eq 0x37 -and $b3 -eq 0x80) {
-        $format = '.n64 (Little-Endian -> conversion auto en .z64)'
-        Write-Info "Format $format..."
+        $format = '.n64 (Little-Endian -> auto-converting to .z64)'
+        Write-Info "Detected $format..."
         if (Initialize-RomSwapHelper) {
             [Vice64RomSwapHelper]::Swap32($bytes)
         } else {
@@ -718,7 +715,7 @@ function Import-Sm64Rom {
     } else {
         if (-not $QuietOnMismatch) {
             $hdrHex = ('{0:X2} {1:X2} {2:X2} {3:X2}' -f $b0, $b1, $b2, $b3)
-            Write-Err "En-tete N64 non reconnu ($hdrHex). Attendu : 80 37 12 40 (.z64), 37 80 40 12 (.v64) ou 40 12 37 80 (.n64)."
+            Write-Err "Unrecognized N64 header ($hdrHex). Expected: 80 37 12 40 (.z64), 37 80 40 12 (.v64), or 40 12 37 80 (.n64)."
         }
         return $false
     }
@@ -726,10 +723,10 @@ function Import-Sm64Rom {
     $sha = Get-BytesSha256Upper -Bytes $bytes
     if ($sha -cne $ROM_EXPECTED_SHA256) {
         if (-not $QuietOnMismatch) {
-            Write-Err 'Cette ROM ne correspond pas a Super Mario 64 (version US).'
-            Write-Host "      SHA-256 calcule : $sha" -ForegroundColor DarkGray
-            Write-Host "      SHA-256 attendu : $ROM_EXPECTED_SHA256" -ForegroundColor DarkGray
-            Write-Host '      Note : les versions EUR/PAL, JP, Shindou ou ROM hacks ne sont pas compatibles.' -ForegroundColor Yellow
+            Write-Err 'This ROM does not match Super Mario 64 (USA).'
+            Write-Host "      Computed SHA-256: $sha" -ForegroundColor DarkGray
+            Write-Host "      Expected SHA-256: $ROM_EXPECTED_SHA256" -ForegroundColor DarkGray
+            Write-Host '      Note: EUR/PAL, JP, Shindou, or ROM hacks are not supported.' -ForegroundColor Yellow
         }
         return $false
     }
@@ -742,7 +739,7 @@ function Import-Sm64Rom {
         [System.IO.File]::WriteAllBytes($destFull, $bytes)
     }
 
-    Write-Ok "ROM Super Mario 64 (US) verifiee ($format) -> $destFull"
+    Write-Ok "Verified Super Mario 64 (US) ROM ($format) -> $destFull"
     return $true
 }
 
@@ -754,7 +751,7 @@ function Invoke-RomOnboarding {
     )
 
     Write-Host ''
-    Write-Host '  --- Etape ROM : Super Mario 64 (US) ---' -ForegroundColor White
+    Write-Host '  --- ROM Setup: Super Mario 64 (US) ---' -ForegroundColor White
 
     # 1. Explicit -RomPath CLI argument
     if (-not [string]::IsNullOrWhiteSpace($ExplicitRomPath)) {
@@ -766,7 +763,7 @@ function Invoke-RomOnboarding {
 
     # 2. Already installed & valid
     if (Test-InstalledRomValid -RomDestPath $RomDestPath) {
-        Write-Ok "ROM deja installee et valide (SHA-256 US OK) : $RomDestPath"
+        Write-Ok "Valid ROM already installed (US SHA-256 OK): $RomDestPath"
         return 'already_ok'
     }
 
@@ -776,42 +773,42 @@ function Invoke-RomOnboarding {
             $_.Length -eq $ROM_EXPECTED_SIZE -and $_.Extension -match '^\.(z64|v64|n64)$'
         })
         foreach ($cand in $adjacentFiles) {
-            Write-Info "ROM detectee a cote de Install-Vice64.cmd : $($cand.Name)"
+            Write-Info "Detected ROM next to Install-Vice64.cmd: $($cand.Name)"
             if (Import-Sm64Rom -SourcePath $cand.FullName -DestPath $RomDestPath -QuietOnMismatch) {
                 return 'installed'
             } else {
-                Write-Warn "Ignore '$($cand.Name)' (pas une ROM Super Mario 64 US valide)."
+                Write-Warn "Skipped '$($cand.Name)' (not a valid Super Mario 64 US ROM)."
             }
         }
     } catch {}
 
     if (-not $Interactive) {
-        Write-Warn "ROM Super Mario 64 (US) non fournie. Copiez votre baserom.us.z64 dans :"
+        Write-Warn 'Super Mario 64 (US) ROM not provided. Copy your baserom.us.z64 to:'
         Write-Host "      $RomDestPath" -ForegroundColor Yellow
         return 'skipped'
     }
 
     # 4. Interactive selection (File Picker, drag-and-drop / paste, or skip)
     Write-Host ''
-    Write-Host '  Vice64 n''inclut aucune ROM Nintendo (respect du droit d''auteur).' -ForegroundColor Gray
-    Write-Host '  Selectionnez votre propre copie legale de Super Mario 64 (US).' -ForegroundColor Gray
-    Write-Host '  Formats acceptes : .z64, .v64, .n64 (conversion automatique en .z64 + verif SHA-256).' -ForegroundColor Cyan
+    Write-Host '  Vice64 does not bundle any Nintendo ROM (copyright compliance).' -ForegroundColor Gray
+    Write-Host '  Select your own legally obtained copy of Super Mario 64 (US).' -ForegroundColor Gray
+    Write-Host '  Accepted formats: .z64, .v64, .n64 (auto-converted to .z64 + SHA-256 verified).' -ForegroundColor Cyan
     Write-Host ''
 
     while ($true) {
-        Write-Host '    [B] Ouvrir le selecteur de fichier (recommande)' -ForegroundColor Green
-        Write-Host '    [S] Passer cette etape (copier baserom.us.z64 manuellement plus tard)' -ForegroundColor Yellow
-        Write-Host '    Ou glissez-deposez / collez directement le chemin de votre ROM ci-dessous.' -ForegroundColor Gray
+        Write-Host '    [B] Open file picker (recommended)' -ForegroundColor Green
+        Write-Host '    [S] Skip for now (copy baserom.us.z64 manually later)' -ForegroundColor Yellow
+        Write-Host '    Or drag-and-drop / paste your ROM path below.' -ForegroundColor Gray
         Write-Host ''
 
-        $ans = Read-PromptLine '  ROM SM64 US [B / chemin / S] > '
+        $ans = Read-PromptLine '  SM64 US ROM [B / path / S] > '
         if ($null -eq $ans) { return 'skipped' }
         $t = $ans.Trim()
 
-        if ([string]::IsNullOrWhiteSpace($t) -or $t -ieq 'b' -or $t -ieq 'browse' -or $t -ieq 'parcourir') {
+        if ([string]::IsNullOrWhiteSpace($t) -or $t -ieq 'b' -or $t -ieq 'browse') {
             $picked = Show-RomFileDialog
             if ([string]::IsNullOrWhiteSpace($picked)) {
-                Write-Info 'Aucun fichier selectionne.'
+                Write-Info 'No file selected.'
                 continue
             }
             if (Import-Sm64Rom -SourcePath $picked -DestPath $RomDestPath) {
@@ -821,8 +818,8 @@ function Invoke-RomOnboarding {
             continue
         }
 
-        if ($t -ieq 's' -or $t -ieq 'skip' -or $t -ieq 'passer') {
-            Write-Warn 'Etape ROM ignoree. Avant de jouer, copiez votre ROM US ici :'
+        if ($t -ieq 's' -or $t -ieq 'skip') {
+            Write-Warn 'ROM step skipped. Before playing, copy your US ROM here:'
             Write-Host "      $RomDestPath" -ForegroundColor Yellow
             return 'skipped'
         }
@@ -850,12 +847,12 @@ function Invoke-InstallCore {
     }
 
     if (-not (Wait-ForVodkaClosed -Interactive $Interactive)) {
-        Write-Err 'vodka.exe est encore en cours d''execution. Fermez-le puis relancez l''installateur.'
+        Write-Err 'vodka.exe is still running. Close it and re-run the installer.'
         return 3
     }
 
     Write-Host ''
-    Write-Info "Installation de Vice64 v$VICE64_VERSION dans : $VodkaDir"
+    Write-Info "Installing Vice64 v$VICE64_VERSION into: $VodkaDir"
 
     $vice64Files   = [System.Collections.Generic.List[string]]::new()
     $viseCoreFiles = [System.Collections.Generic.List[string]]::new()
@@ -883,7 +880,7 @@ function Invoke-InstallCore {
         $viseManifestExists = [System.IO.File]::Exists((Join-Path $VodkaDir $VISE_MANIFEST_NAME))
 
         if (-not [System.IO.File]::Exists($targetViseCore)) {
-            Write-Info 'VISE non detecte -> installation du coeur minimal VISE 0.4.0...'
+            Write-Info 'VISE not detected -> installing minimal VISE 0.4.0 core...'
 
             # Backup pre-existing non-VISE xinput1_4.dll once
             $srcXinput = Join-Path $viseCorePayloadDir 'xinput1_4.dll'
@@ -893,7 +890,7 @@ function Invoke-InstallCore {
                     $dstHash = Get-FileSha256Upper -LiteralPath $targetXinput
                     if ($srcHash -cne $dstHash) {
                         Copy-FileLiteral -Source $targetXinput -Destination $xinputBak -Overwrite $false
-                        Write-Ok 'Ancien xinput1_4.dll sauvegarde -> xinput1_4.dll.pre-vise.bak'
+                        Write-Ok 'Backed up existing xinput1_4.dll -> xinput1_4.dll.pre-vise.bak'
                     }
                 }
             }
@@ -904,7 +901,7 @@ function Invoke-InstallCore {
                 if ([System.IO.File]::Exists($src)) {
                     Copy-FileLiteral -Source $src -Destination $dst -Overwrite $true
                     $viseCoreFiles.Add($f)
-                    Write-Ok "Installe $f"
+                    Write-Ok "Installed $f"
                 }
             }
 
@@ -917,9 +914,9 @@ function Invoke-InstallCore {
                     [System.IO.File]::WriteAllText($targetViseIni, $defaultIni, $UTF8_NO_BOM)
                 }
                 $viseCoreFiles.Add('vise.ini')
-                Write-Ok 'Cree vise.ini'
+                Write-Ok 'Created vise.ini'
             } else {
-                Write-Ok 'vise.ini existant conserve'
+                Write-Ok 'Preserved existing vise.ini'
             }
 
             foreach ($prof in @('profiles\1.0.2.1.json', 'profiles\natives.1.0.2.1.json')) {
@@ -930,10 +927,10 @@ function Invoke-InstallCore {
                     $viseCoreFiles.Add(($prof -replace '\\', '/'))
                 }
             }
-            Write-Ok 'Profils GTA VI 1.0.2.1 installes (profiles\)'
+            Write-Ok 'Installed GTA VI 1.0.2.1 profiles (profiles\)'
             $viseInstalledByVice64 = $true
         } else {
-            Write-Ok 'VISE deja present -> vise_core.dll, xinput1_4.dll et vise.ini conserves intacts !'
+            Write-Ok 'VISE already present -> kept vise_core.dll, xinput1_4.dll, and vise.ini untouched!'
 
             # Preserve ownership flag on Vice64 upgrade ONLY if standalone VISE did not take over.
             if ($null -ne $prevManifest -and (-not $viseManifestExists)) {
@@ -958,7 +955,7 @@ function Invoke-InstallCore {
                     if ($viseInstalledByVice64) {
                         $viseCoreFiles.Add(($prof -replace '\\', '/'))
                     }
-                    Write-Ok "Profil manquant ajoute : $prof"
+                    Write-Ok "Added missing profile: $prof"
                 }
             }
         }
@@ -982,15 +979,15 @@ function Invoke-InstallCore {
         $dstBoot = Join-Path $VodkaDir 'mods\vise_bootstrap.dll'
         Copy-FileLiteral -Source $srcBoot -Destination $dstBoot -Overwrite $true
         $vice64Files.Add('mods/vise_bootstrap.dll')
-        Write-Ok 'Installe mods\vise_bootstrap.dll'
+        Write-Ok 'Installed mods\vise_bootstrap.dll'
 
         $legacyBootAsi = Join-Path $VodkaDir 'mods\vise_bootstrap.asi'
         if ([System.IO.File]::Exists($legacyBootAsi)) {
             try {
                 [System.IO.File]::Delete($legacyBootAsi)
-                Write-Ok 'Ancien mods\vise_bootstrap.asi supprime (evite les doublons dans VODKA)'
+                Write-Ok 'Removed legacy mods\vise_bootstrap.asi (prevents duplicate loading in VODKA)'
             } catch {
-                Write-Warn "Impossible de supprimer l'ancien mods\vise_bootstrap.asi : $($_.Exception.Message)"
+                Write-Warn "Could not remove legacy mods\vise_bootstrap.asi: $($_.Exception.Message)"
             }
         }
 
@@ -999,14 +996,14 @@ function Invoke-InstallCore {
         $dstAsi = Join-Path $pluginsDirAbs 'Vice64.asi'
         Copy-FileLiteral -Source $srcAsi -Destination $dstAsi -Overwrite $true
         $vice64Files.Add("$pluginsDirNormSlash/Vice64.asi")
-        Write-Ok "Installe $pluginsDirRel\Vice64.asi"
+        Write-Ok "Installed $pluginsDirRel\Vice64.asi"
 
         # 2c. <plugins_dir>\Vice64\sm64.dll
         $srcSm64 = Join-Path $v64Payload 'plugins\Vice64\sm64.dll'
         $dstSm64 = Join-Path $pluginsDirAbs 'Vice64\sm64.dll'
         Copy-FileLiteral -Source $srcSm64 -Destination $dstSm64 -Overwrite $true
         $vice64Files.Add("$pluginsDirNormSlash/Vice64/sm64.dll")
-        Write-Ok "Installe $pluginsDirRel\Vice64\sm64.dll"
+        Write-Ok "Installed $pluginsDirRel\Vice64\sm64.dll"
 
         # 2d. tune.cfg (preserve existing!) + tune.cfg.default (always updated)
         $srcTuneDef = Join-Path $v64Payload 'plugins\Vice64\tune.cfg.default'
@@ -1026,13 +1023,13 @@ function Invoke-InstallCore {
             $vice64Files.Add("$pluginsDirNormSlash/Vice64/tune.cfg.default")
         }
 
-        $tuneStatus = 'cree'
+        $tuneStatus = 'created'
         if ([System.IO.File]::Exists($dstTune)) {
-            $tuneStatus = 'existant conserve (vos reglages sont preserves)'
-            Write-Ok "Conserve votre $pluginsDirRel\Vice64\tune.cfg existant (reference mise a jour dans tune.cfg.default)"
+            $tuneStatus = 'existing kept (your personal settings were preserved)'
+            Write-Ok "Preserved your existing $pluginsDirRel\Vice64\tune.cfg (reference updated in tune.cfg.default)"
         } elseif ([System.IO.File]::Exists($srcTune)) {
             Copy-FileLiteral -Source $srcTune -Destination $dstTune -Overwrite $false
-            Write-Ok "Cree $pluginsDirRel\Vice64\tune.cfg (reglage en direct)"
+            Write-Ok "Created $pluginsDirRel\Vice64\tune.cfg (live config)"
         }
         if ([System.IO.File]::Exists($dstTune)) {
             $vice64Files.Add("$pluginsDirNormSlash/Vice64/tune.cfg")
@@ -1056,7 +1053,7 @@ function Invoke-InstallCore {
         }
         $manifestJson = ($manifestObj | ConvertTo-Json -Depth 4) + "`n"
         [System.IO.File]::WriteAllText($manifestPath, $manifestJson, $UTF8_NO_BOM)
-        Write-Ok "Manifeste ecrit : $MANIFEST_NAME"
+        Write-Ok "Wrote manifest: $MANIFEST_NAME"
 
         # -------------------------------------------------------------------
         # 4. Smart SM64 US ROM Onboarding
@@ -1072,38 +1069,38 @@ function Invoke-InstallCore {
         # -------------------------------------------------------------------
         Write-Host ''
         Write-Host '  ======================================================================' -ForegroundColor Green
-        Write-Host "   VICE64 v$VICE64_VERSION INSTALLE AVEC SUCCES !" -ForegroundColor Green
+        Write-Host "   VICE64 v$VICE64_VERSION INSTALLED SUCCESSFULLY!" -ForegroundColor Green
         Write-Host '  ======================================================================' -ForegroundColor Green
-        Write-Host "  Dossier VODKA : $VodkaDir" -ForegroundColor White
+        Write-Host "  VODKA folder  : $VodkaDir" -ForegroundColor White
         Write-Host "  Plugin        : $pluginsDirRel\Vice64.asi" -ForegroundColor White
         Write-Host "  Bootstrap     : mods\vise_bootstrap.dll" -ForegroundColor White
         Write-Host "  Config        : $pluginsDirRel\Vice64\tune.cfg ($tuneStatus)" -ForegroundColor White
         if ($romStatus -eq 'installed' -or $romStatus -eq 'already_ok') {
-            Write-Host "  ROM SM64 (US) : [OK] Pret ($pluginsDirRel\Vice64\$ROM_FILENAME)" -ForegroundColor Green
+            Write-Host "  SM64 (US) ROM : [OK] Ready ($pluginsDirRel\Vice64\$ROM_FILENAME)" -ForegroundColor Green
         } else {
-            Write-Host "  ROM SM64 (US) : [A COPIER] $romDestPath" -ForegroundColor Yellow
+            Write-Host "  SM64 (US) ROM : [COPY NEEDED] $romDestPath" -ForegroundColor Yellow
         }
         Write-Host ''
-        Write-Host '  Pour jouer :' -ForegroundColor Cyan
-        Write-Host '    1. Lancez VODKA 0.7.7 normalement (Launcher ou CLI).' -ForegroundColor Gray
-        Write-Host '    2. En jeu, appuyez sur F3 (clavier) ou R3 + Fleche Gauche (manette)' -ForegroundColor Gray
-        Write-Host '       pour activer Mario (Jason) & Princesse Peach (Lucia) !' -ForegroundColor Gray
-        Write-Host '    3. Consultez README.txt pour toutes les commandes et tune.cfg.' -ForegroundColor Gray
+        Write-Host '  How to play:' -ForegroundColor Cyan
+        Write-Host '    1. Launch GTA VI normally via the VODKA Launcher (or CLI).' -ForegroundColor Gray
+        Write-Host '    2. In-game, press F3 (keyboard) or hold R3 + D-Pad Left (controller)' -ForegroundColor Gray
+        Write-Host '       to toggle Mario (Jason) & Princess Peach (Lucia)!' -ForegroundColor Gray
+        Write-Host '    3. See README.txt for all controls (including R2 Bowser-Spin) and tune.cfg.' -ForegroundColor Gray
         Write-Host ''
         return 0
     } catch [System.UnauthorizedAccessException] {
         Write-Host ''
-        Write-Err "Acces refuse lors de l'ecriture dans '$VodkaDir'."
-        Write-Host '      Essayez clic droit sur Install-Vice64.cmd -> "Executer en tant qu''administrateur".' -ForegroundColor Yellow
+        Write-Err "Access denied while writing to '$VodkaDir'."
+        Write-Host '      Try right-clicking Install-Vice64.cmd -> "Run as administrator".' -ForegroundColor Yellow
         return 1
     } catch [System.IO.IOException] {
         Write-Host ''
-        Write-Err "Echec de copie (fichier verrouille par vodka.exe ?) : $($_.Exception.Message)"
-        Write-Host '      Fermez completement VODKA et relancez Install-Vice64.cmd.' -ForegroundColor Yellow
+        Write-Err "Copy failed (file locked by vodka.exe?): $($_.Exception.Message)"
+        Write-Host '      Close VODKA completely and re-run Install-Vice64.cmd.' -ForegroundColor Yellow
         return 3
     } catch {
         Write-Host ''
-        Write-Err "Echec de l'installation : $($_.Exception.Message)"
+        Write-Err "Installation failed: $($_.Exception.Message)"
         return 1
     }
 }
@@ -1119,7 +1116,7 @@ function Invoke-UninstallCore {
     )
 
     if (-not (Wait-ForVodkaClosed -Interactive $Interactive)) {
-        Write-Err 'vodka.exe est encore ouvert. Fermez-le avant de desinstaller.'
+        Write-Err 'vodka.exe is still running. Close it before uninstalling.'
         return 3
     }
 
@@ -1149,7 +1146,7 @@ function Invoke-UninstallCore {
                 }
             }
         } catch {
-            Write-Warn "Impossible de lire $MANIFEST_NAME; utilisation de la liste Vice64 standard."
+            Write-Warn "Could not read $MANIFEST_NAME; falling back to default Vice64 file list."
         }
     } else {
         # Fallback if manifest was deleted manually: only known Vice64 files (never touch VISE core!)
@@ -1183,7 +1180,7 @@ function Invoke-UninstallCore {
 
     if ($existingV64.Count -eq 0 -and -not $hasManifest -and -not $hasRom) {
         Write-Host ''
-        Write-Warn "Aucune installation Vice64 trouvee dans : $VodkaDir"
+        Write-Warn "No Vice64 installation found in: $VodkaDir"
         return 4
     }
 
@@ -1220,33 +1217,33 @@ function Invoke-UninstallCore {
     }
 
     Write-Host ''
-    Write-Host "  Dossier cible : $VodkaDir" -ForegroundColor White
-    Write-Host "  Fichiers Vice64 a supprimer ($($existingV64.Count)) :" -ForegroundColor Yellow
+    Write-Host "  Target folder: $VodkaDir" -ForegroundColor White
+    Write-Host "  Vice64 files to remove ($($existingV64.Count)):" -ForegroundColor Yellow
     foreach ($rel in $existingV64) {
         Write-Host "    - $rel" -ForegroundColor DarkGray
     }
 
     if ($canRemoveViseCore -and $existingViseCore.Count -gt 0) {
-        Write-Host "  Coeur VISE installe par Vice64 (aucun autre plugin .asi detecte) -> sera aussi supprime :" -ForegroundColor Yellow
+        Write-Host '  VISE core installed by Vice64 (no other .asi plugins detected) -> will also be removed:' -ForegroundColor Yellow
         foreach ($rel in $existingViseCore) {
             Write-Host "    - $rel" -ForegroundColor DarkGray
         }
     } elseif ($viseOwnedByVice64 -and $otherAsi.Count -gt 0) {
-        Write-Info "Coeur VISE conserve car d'autres plugins .asi sont presents : $($otherAsi -join ', ')"
+        Write-Info "Keeping VISE core because other .asi plugins are present: $($otherAsi -join ', ')"
     } else {
-        Write-Info 'Coeur VISE conserve intact (installe independamment de Vice64).'
+        Write-Info 'Keeping VISE core intact (installed independently of Vice64).'
     }
 
     $deleteRom = $DeleteRomNonInteractive
     if ($Interactive) {
         Write-Host ''
-        $confirm = Read-PromptLine '  Confirmer la desinstallation de Vice64 ? [o/N] : '
-        if ($null -eq $confirm -or $confirm.Trim() -notmatch '^[OoYy]') {
-            Write-Info 'Desinstallation annulee.'
+        $confirm = Read-PromptLine '  Confirm uninstalling Vice64? [y/N]: '
+        if ($null -eq $confirm -or $confirm.Trim() -notmatch '^[Yy]') {
+            Write-Info 'Uninstall canceled.'
             return 0
         }
         if ($hasRom) {
-            $keepAns = Read-PromptLine "  Conserver votre ROM $ROM_FILENAME ? [O/n] (Entree = conserver) : "
+            $keepAns = Read-PromptLine "  Keep your $ROM_FILENAME ROM? [Y/n] (Enter = keep): "
             if ($null -ne $keepAns -and $keepAns.Trim() -match '^[Nn]') {
                 $deleteRom = $true
             } else {
@@ -1268,9 +1265,9 @@ function Invoke-UninstallCore {
         if ($hasRom -and $deleteRom) {
             [System.IO.File]::Delete($romPath)
             $removedCount++
-            Write-Ok "ROM supprimee : $pluginsDirRel\Vice64\$ROM_FILENAME"
+            Write-Ok "Deleted ROM: $pluginsDirRel\Vice64\$ROM_FILENAME"
         } elseif ($hasRom) {
-            Write-Ok "ROM conservee : $pluginsDirRel\Vice64\$ROM_FILENAME"
+            Write-Ok "Preserved ROM: $pluginsDirRel\Vice64\$ROM_FILENAME"
         }
 
         if ($canRemoveViseCore) {
@@ -1288,7 +1285,7 @@ function Invoke-UninstallCore {
                     [System.IO.File]::Delete($targetXinput)
                 }
                 [System.IO.File]::Move($xinputBak, $targetXinput)
-                Write-Ok 'Ancien xinput1_4.dll restaure depuis xinput1_4.dll.pre-vise.bak'
+                Write-Ok 'Restored original xinput1_4.dll from xinput1_4.dll.pre-vise.bak'
             }
         }
 
@@ -1315,13 +1312,13 @@ function Invoke-UninstallCore {
 
         Write-Host ''
         Write-Host '  ======================================================================' -ForegroundColor Green
-        Write-Host "   VICE64 DESINSTALLE PROPREMENT ! ($removedCount fichier(s) supprime(s))" -ForegroundColor Green
+        Write-Host "   VICE64 UNINSTALLED CLEANLY! ($removedCount file(s) removed)" -ForegroundColor Green
         Write-Host '  ======================================================================' -ForegroundColor Green
-        Write-Host '  vodka.exe, vos sauvegardes GTA VI et vos autres mods n''ont pas ete touches.' -ForegroundColor Gray
+        Write-Host '  vodka.exe, your GTA VI saves, and your other mods were untouched.' -ForegroundColor Gray
         return 0
     } catch {
         Write-Host ''
-        Write-Err "Erreur pendant la desinstallation : $($_.Exception.Message)"
+        Write-Err "Error during uninstall: $($_.Exception.Message)"
         return 1
     }
 }
@@ -1330,13 +1327,13 @@ function Invoke-UninstallCore {
 # CLI Usage & Argument Parsing
 # ---------------------------------------------------------------------------
 function Show-CliUsage {
-    Write-Host "Vice64 v$VICE64_VERSION - Utilisation en ligne de commande (CLI) :" -ForegroundColor Cyan
-    Write-Host '  Install-Vice64.cmd                                       Menu interactif 1-Click'
+    Write-Host "Vice64 v$VICE64_VERSION - Command-line usage (CLI):" -ForegroundColor Cyan
+    Write-Host '  Install-Vice64.cmd                                       Interactive 1-Click menu'
     Write-Host '  Install-Vice64.cmd /install [-VodkaDir "<dir>"] [-RomPath "<rom>"] [-Yes]'
     Write-Host '  Install-Vice64.cmd /uninstall [-VodkaDir "<dir>"] [-DeleteRom] [-Yes]'
-    Write-Host '  Install-Vice64.cmd /help                                 Afficher cette aide'
+    Write-Host '  Install-Vice64.cmd /help                                 Show this help'
     Write-Host ''
-    Write-Host 'Codes de retour : 0=OK, 1=Erreur, 2=Payload manquant, 3=vodka.exe ouvert, 4=Rien a desinstaller, 5=ROM invalide'
+    Write-Host 'Exit codes: 0=OK, 1=Error, 2=Missing payload, 3=vodka.exe running, 4=Nothing to uninstall, 5=Invalid ROM'
 }
 
 $mode = 'menu'
@@ -1366,7 +1363,7 @@ while ($i -lt $CliArgs.Count) {
                 $i++
                 $argVodkaDir = $CliArgs[$i]
             } else {
-                Write-Err 'Parametre -VodkaDir manquant.'
+                Write-Err 'Missing -VodkaDir value.'
                 exit 1
             }
         }
@@ -1375,7 +1372,7 @@ while ($i -lt $CliArgs.Count) {
                 $i++
                 $argRomPath = $CliArgs[$i]
             } else {
-                Write-Err 'Parametre -RomPath manquant.'
+                Write-Err 'Missing -RomPath value.'
                 exit 1
             }
         }
@@ -1390,7 +1387,7 @@ while ($i -lt $CliArgs.Count) {
         }
         default {
             if ($tok.StartsWith('/') -or $tok.StartsWith('-')) {
-                Write-Err "Argument inconnu : $tok"
+                Write-Err "Unknown argument: $tok"
                 Show-CliUsage
                 exit 1
             }
@@ -1415,7 +1412,7 @@ if ($mode -eq 'install') {
     $runInteractive = $isConsoleInteractive -and (-not $argNonInteractive) -and ([string]::IsNullOrWhiteSpace($argVodkaDir) -or $argDragDrop)
     if ($runInteractive) {
         Show-Banner
-        Write-Host '  --- Installation / Mise a jour Vice64 ---' -ForegroundColor White
+        Write-Host '  --- Install / Update Vice64 ---' -ForegroundColor White
         if (-not (Test-PayloadReady)) {
             Show-MissingPayloadMessage
             Wait-ForEnter
@@ -1427,7 +1424,7 @@ if ($mode -eq 'install') {
             Select-VodkaFolderInteractive -Mode 'install'
         }
         if ([string]::IsNullOrWhiteSpace($targetDir)) {
-            Write-Info 'Installation annulee.'
+            Write-Info 'Installation canceled.'
             Wait-ForEnter
             exit 0
         }
@@ -1446,11 +1443,11 @@ if ($mode -eq 'install') {
             $autoCands = @(Find-VodkaCandidates)
             if ($autoCands.Count -gt 0) {
                 $targetDir = $autoCands[0].DirPath
-                Write-Ok "Dossier VODKA auto-detecte : $targetDir"
+                Write-Ok "Auto-detected VODKA folder: $targetDir"
             }
         }
         if ([string]::IsNullOrWhiteSpace($targetDir)) {
-            Write-Err 'Impossible de determiner le dossier VODKA. Precisez -VodkaDir "<chemin>".'
+            Write-Err 'Could not determine VODKA folder. Pass -VodkaDir "<path>".'
             exit 1
         }
         $code = Invoke-InstallCore -VodkaDir $targetDir -ExplicitRomPath $argRomPath -Interactive $false
@@ -1462,7 +1459,7 @@ if ($mode -eq 'uninstall') {
     $runInteractive = $isConsoleInteractive -and (-not $argNonInteractive)
     if ($runInteractive) {
         Show-Banner
-        Write-Host '  --- Desinstallation propre de Vice64 ---' -ForegroundColor White
+        Write-Host '  --- Clean Uninstall Vice64 ---' -ForegroundColor White
         $targetDir = ''
         if (-not [string]::IsNullOrWhiteSpace($argVodkaDir)) {
             $targetDir = Resolve-VodkaDirectoryInput -RawPath $argVodkaDir -AllowMissingExeConfirm $true
@@ -1470,7 +1467,7 @@ if ($mode -eq 'uninstall') {
             $targetDir = Select-VodkaFolderInteractive -Mode 'uninstall'
         }
         if ([string]::IsNullOrWhiteSpace($targetDir)) {
-            Write-Info 'Desinstallation annulee.'
+            Write-Info 'Uninstall canceled.'
             Wait-ForEnter
             exit 0
         }
@@ -1488,7 +1485,7 @@ if ($mode -eq 'uninstall') {
             }
         }
         if ([string]::IsNullOrWhiteSpace($targetDir)) {
-            Write-Err 'Impossible de determiner le dossier VODKA. Precisez -VodkaDir "<chemin>".'
+            Write-Err 'Could not determine VODKA folder. Pass -VodkaDir "<path>".'
             exit 1
         }
         $code = Invoke-UninstallCore -VodkaDir $targetDir -Interactive $false -DeleteRomNonInteractive $argDeleteRom
@@ -1503,27 +1500,27 @@ while ($true) {
     Show-Banner
 
     if (-not (Test-PayloadReady)) {
-        Write-Warn 'Fichiers payload\vice64 introuvables a cote de Install-Vice64.cmd !'
-        Write-Host '      Extrayez TOUT le fichier ZIP avant de choisir [1] Installer.' -ForegroundColor Yellow
+        Write-Warn 'payload\vice64 files not found next to Install-Vice64.cmd!'
+        Write-Host '      Extract the ENTIRE ZIP archive before choosing [1] Install.' -ForegroundColor Yellow
         Write-Host ''
     }
 
-    Write-Host '  Que souhaitez-vous faire ?' -ForegroundColor White
+    Write-Host '  What would you like to do?' -ForegroundColor White
     Write-Host ''
-    Write-Host "    [1] Installer / Mettre a jour Vice64 v$VICE64_VERSION  (1-Click VODKA 0.7.7)" -ForegroundColor Green
-    Write-Host '    [2] Configurer / Verifier la ROM SM64 US (.z64 / .v64 / .n64)' -ForegroundColor Cyan
-    Write-Host '    [3] Desinstaller Vice64 proprement (garde VODKA, sauvegardes & ROM)' -ForegroundColor Yellow
-    Write-Host '    [0] Quitter' -ForegroundColor DarkGray
+    Write-Host "    [1] Install / Update Vice64 v$VICE64_VERSION  (1-Click VODKA 0.7.7+)" -ForegroundColor Green
+    Write-Host '    [2] Configure / Verify SM64 US ROM (.z64 / .v64 / .n64)' -ForegroundColor Cyan
+    Write-Host '    [3] Clean Uninstall Vice64 (keeps VODKA, saves & ROM)' -ForegroundColor Yellow
+    Write-Host '    [0] Exit' -ForegroundColor DarkGray
     Write-Host ''
 
-    $choice = Read-PromptLine '  Votre choix [1-3, 0 pour quitter] : '
+    $choice = Read-PromptLine '  Your choice [1-3, 0 to exit]: '
     if ($null -eq $choice) { break }
     $c = $choice.Trim()
 
     switch ($c) {
         '1' {
             Show-Banner
-            Write-Host "  --- Installation / Mise a jour Vice64 v$VICE64_VERSION ---" -ForegroundColor White
+            Write-Host "  --- Install / Update Vice64 v$VICE64_VERSION ---" -ForegroundColor White
             if (-not (Test-PayloadReady)) {
                 Show-MissingPayloadMessage
                 Wait-ForEnter
@@ -1533,31 +1530,31 @@ while ($true) {
             if (-not [string]::IsNullOrWhiteSpace($dir)) {
                 $null = Invoke-InstallCore -VodkaDir $dir -Interactive $true
             } else {
-                Write-Info 'Installation annulee.'
+                Write-Info 'Installation canceled.'
             }
             Wait-ForEnter
         }
         '2' {
             Show-Banner
-            Write-Host '  --- Configuration / Verification de la ROM SM64 (US) ---' -ForegroundColor White
+            Write-Host '  --- Configure / Verify SM64 (US) ROM ---' -ForegroundColor White
             $dir = Select-VodkaFolderInteractive -Mode 'install'
             if (-not [string]::IsNullOrWhiteSpace($dir)) {
                 $pRel = Get-PluginsDirFromViseIni -VodkaDir $dir
                 $romDst = Join-Path (Join-Path $dir $pRel) "Vice64\$ROM_FILENAME"
                 $null = Invoke-RomOnboarding -RomDestPath $romDst -Interactive $true
             } else {
-                Write-Info 'Operation annulee.'
+                Write-Info 'Operation canceled.'
             }
             Wait-ForEnter
         }
         '3' {
             Show-Banner
-            Write-Host '  --- Desinstallation propre de Vice64 ---' -ForegroundColor White
+            Write-Host '  --- Clean Uninstall Vice64 ---' -ForegroundColor White
             $dir = Select-VodkaFolderInteractive -Mode 'uninstall'
             if (-not [string]::IsNullOrWhiteSpace($dir)) {
                 $null = Invoke-UninstallCore -VodkaDir $dir -Interactive $true
             } else {
-                Write-Info 'Desinstallation annulee.'
+                Write-Info 'Uninstall canceled.'
             }
             Wait-ForEnter
         }
@@ -1565,7 +1562,7 @@ while ($true) {
         'q' { break }
         'Q' { break }
         default {
-            Write-Warn "Option inconnue '$c'. Entrez 1, 2, 3 ou 0."
+            Write-Warn "Unknown option '$c'. Enter 1, 2, 3, or 0."
             Start-Sleep -Milliseconds 800
         }
     }

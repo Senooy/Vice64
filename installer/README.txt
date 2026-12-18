@@ -1,150 +1,142 @@
 ================================================================================
-  VICE64 v0.9.0 - Super Mario 64 & Princesse Peach dans GTA VI (VODKA 0.7.7)
+  VICE64 v0.9.0 - Super Mario 64 & Princess Peach for GTA VI (VODKA 0.7.7+)
 ================================================================================
 
-  Mod VISE autonome (.asi) permettant de jouer Mario 64 (et Princesse Peach
-  N64 1996 en Duo !) dans GTA VI sous VODKA 0.7.7, avec physique libsm64,
-  rendu Direct3D 12 integre, audio Mario, armes 3D N64 et conduite de vehicules.
+  Standalone C++20 VISE plugin (.asi) that brings authentic Super Mario 64
+  physics (libsm64), Mario, and Original 1996 N64 Princess Peach (simultaneous
+  Duo!) directly into GTA VI on stock VODKA 0.7.7+ — with native Direct3D 12
+  rendering, SM64 audio, 3D N64 weapons, vehicle driving, and Bowser-Spin throws.
 
 --------------------------------------------------------------------------------
-  INSTALLATION EN 3 ETAPES (1-CLICK)
+  3-STEP 1-CLICK INSTALLATION
 --------------------------------------------------------------------------------
 
-  1. EXTRAIRE LE ZIP
-     Faites clic droit sur "Vice64-0.9.0-VODKA.zip" -> "Extraire tout...".
-     (Ne lancez pas l'installateur directement depuis l'interieur du ZIP.)
+  1. EXTRACT THE ZIP
+     Right-click "Vice64-0.9.0-VODKA.zip" -> "Extract All...".
+     (Do NOT run the installer directly from inside the ZIP archive.)
 
-  2. LANCER L'INSTALLATEUR
-     Double-cliquez sur "Install-Vice64.cmd".
-     - L'installateur detecte automatiquement votre dossier VODKA 0.7.7.
-     - Il cohabite proprement avec VISE 0.4.0 si vous l'avez deja installe.
-     - Selectionnez votre copie legale de Super Mario 64 (version US).
-       Astuce : vous pouvez aussi poser votre ROM (.z64, .v64 ou .n64) a cote
-       de "Install-Vice64.cmd" avant de le lancer : elle est detectee,
-       convertie en .z64 (auto-byteswap) et verifiee par SHA-256 automatiquement !
+  2. RUN THE INSTALLER
+     Double-click "Install-Vice64.cmd":
+     - Automatically detects your VODKA 0.7.7+ folder.
+     - Safely coexists with an existing VISE 0.4.0 installation (or installs the
+       minimal VISE core if you don't have it yet).
+     - Prompts you to select your own legally obtained Super Mario 64 (US) ROM.
+       Tip: you can also drop your ROM (.z64, .v64, or .n64) next to
+       "Install-Vice64.cmd" before running it — it is auto-detected, byteswapped
+       to .z64, and SHA-256 verified automatically!
 
-  3. JOUER !
-     Lancez VODKA 0.7.7 normalement (Launcher ou CLI).
-     Une fois en jeu, appuyez sur :
-       - Clavier : F3
-       - Manette : R3 + Fleche Gauche (D-Pad Left)
-     Refaites le meme raccourci a tout moment pour revenir au personnage normal.
-
---------------------------------------------------------------------------------
-  COMMANDES (DUALSENSE / XBOX / CLAVIER AZERTY & QWERTY)
---------------------------------------------------------------------------------
-
-  Action                     | DualSense         | Xbox             | AZERTY (QWERTY*)
-  ---------------------------+-------------------+------------------+-------------------
-  Activer / Desactiver Mod   | R3 + Fleche G.    | RS + D-Pad Left  | F3
-  Deplacement                | Stick gauche      | Left Stick       | Z Q S D (Z/Q/S/D*)
-  Camera                     | Stick droit       | Right Stick      | Souris
-  Sauter (Double/Triple)     | Croix (X)         | A                | Espace (Space)
-  Coup de poing / Plongeon   | Carre             | X                | J
-  Accroupi SM64 / Saut long  | R1                | RB               | Ctrl gauche
-    / Charge au sol / BLJ    |                   |                  |
-  Accroupi GTA VI (arme)     | Rond (O)          | B                | C
-  Entrer / Sortir vehicule   | Triangle          | Y                | F
-  Couverture murale          | Rond (O) / E      | B / E            | E
-  Viser / Verrouillage PNJ   | L2                | LT               | Clic droit
-  Recentrer la camera        | R3 (appui court)  | RS (tap)         | R
-  Boost BLJ rapide           | L3                | LS               | B
-
-  * Note clavier QWERTY : les touches SM64 lisent actuellement Z/Q/S/D (layout
-    AZERTY) pour le deplacement, Espace (Saut), J (Action), Ctrl gauche (Z),
-    F (Vehicule), C (Accroupi), E (Couverture), R (Camera) et F3 (Activation).
-    La manette DualSense (USB & Bluetooth) et Xbox/XInput fonctionnent sans
-    aucune configuration.
+  3. PLAY!
+     Launch GTA VI normally from the VODKA Launcher (or CLI).
+     Once in-game, press:
+       - Keyboard   : F3
+       - Controller : Hold R3 + D-Pad Left (DualSense & Xbox)
+     Press the same shortcut again at any time to switch back to the default ped.
 
 --------------------------------------------------------------------------------
-  DUO MARIO + PRINCESSE PEACH (N64 1996)
+  CONTROLS (DUALSENSE / XBOX / KEYBOARD)
 --------------------------------------------------------------------------------
 
-  Vice64 extrait automatiquement les modeles et textures d'origine de Mario ET
-  de la Princesse Peach depuis votre ROM Super Mario 64 (US) locale :
+  Action                          | DualSense           | Xbox               | Keyboard
+  --------------------------------+---------------------+--------------------+--------------------
+  Toggle Vice64 On / Off          | Hold R3 + D-Pad Left| Hold RS + D-Pad L  | F3
+  Move                            | Left Stick          | Left Stick         | W A S D / Z Q S D
+  Camera                          | Right Stick         | Right Stick        | Mouse
+  Jump (Double / Triple / Swim)   | Cross (X)           | A                  | Space
+  Punch / Kick / Dive             | Square              | X                  | J
+  SM64 Crouch / Long Jump /       | R1                  | RB                 | Left Ctrl
+    Ground Pound / BLJ            |                     |                    |
+  Bowser-Spin Grab & Throw (SM64) | Hold/Tap R2 + spin  | Hold/Tap RT + spin | Left Click + spin
+    (NPCs with live ragdoll &     | Left Stick; release | Left Stick; release| (Cross/Space drops)
+     vehicles!)                   | R2 or Square to toss| RT or X to toss    |
+  Instant BLJ Turbo Test          | L3                  | LS                 | B
+  Draw / Holster Weapon (instant) | Tap L1 (or hold)    | Tap LB (or hold)   | Tab
+  Aim / NPC Social Lock-On        | L2                  | LT                 | Right Click
+  Enter Vehicle / Loot / Interact | Triangle            | Y                  | F / E
+  Native GTA VI Crouch (armed)    | Circle (O)          | B                  | C
+  Wall Cover                      | Circle (O)          | B                  | E
+  Recenter Camera                 | R3 (short tap)      | RS (short tap)     | R
 
-    - char=auto (par defaut) :
-        Jason = Mario 64  |  Lucia = Princesse Peach N64
-    - duo=on (par defaut) :
-        Lorsque Jason et Lucia sont ensemble (mode libre, missions, voitures,
-        cinematiques), Mario ET Princesse Peach apparaissent en meme temps !
-    - Vous pouvez aussi forcer "char=mario" ou "char=peach" dans tune.cfg.
+  Note: DualSense (USB & Bluetooth) and Xbox/XInput controllers work out of the
+  box with zero configuration.
 
 --------------------------------------------------------------------------------
-  REGLAGE EN DIRECT (tune.cfg)
+  SIMULTANEOUS MARIO + PRINCESS PEACH DUO (N64 1996)
 --------------------------------------------------------------------------------
 
-  Fichier : <VODKA>\plugins\Vice64\tune.cfg
+  Vice64 extracts both Mario AND the original 1996 N64 Princess Peach model &
+  textures on the fly from your local Super Mario 64 (US) ROM:
+
+    - char=auto (default):
+        Jason = Mario 64  |  Lucia = Original 1996 N64 Princess Peach
+    - duo=on (default):
+        Whenever Jason and Lucia are together (free roam, missions, vehicles,
+        cutscenes, Photo Mode), Mario AND Princess Peach render simultaneously!
+    - You can also force "char=mario" or "char=peach" in tune.cfg.
+    - When playing as Princess Peach (Lucia), Mario's voicelines are muted so
+      she keeps her native voice.
+
+--------------------------------------------------------------------------------
+  LIVE CONFIGURATION (tune.cfg)
+--------------------------------------------------------------------------------
+
+  File      : <VODKA>\plugins\Vice64\tune.cfg
   Reference : <VODKA>\plugins\Vice64\tune.cfg.default
 
-  Les modifications dans "tune.cfg" sont rechargees automatiquement toutes les
-  0.5 secondes sans redemarrer le jeu ! Lors d'une mise a jour de Vice64, votre
-  "tune.cfg" personnel n'est jamais ecrase (seul "tune.cfg.default" est mis a
-  jour).
+  Edits to "tune.cfg" hot-reload automatically every 0.5 seconds while GTA VI
+  is running! Upgrading Vice64 never overwrites your personal "tune.cfg" (only
+  "tune.cfg.default" is refreshed).
 
-  Principales options :
+  Main options:
     char=auto       (auto | mario | peach)
-    duo=on          (on | off : affichage simultane Mario + Peach)
-    auto_start=off  (on pour activer des la 1ere frame en Nouvelle Partie/Intro)
-    voice_cut=off   (off | ambient | all : voix Mario & sous-titres GTA VI)
-    cam=centered    (centered | gta : camera centree & reculee)
-    cam_dist=5.60   (distance camera)
-    rig=auto        (auto | always | off : animations 15 parties & armes 3D)
-    veh_ik=on       (on | off : placement des mains sur le volant en vehicule)
+    duo=on          (on | off: simultaneous Mario + Peach Duo)
+    auto_start=off  (on to activate on frame 1 of New Game / Intro)
+    voice_cut=off   (off | ambient | all: Mario voices & GTA VI subtitles)
+    cam=centered    (centered | gta: centered pulled-back camera)
+    cam_dist=5.60   (on-foot camera distance in meters)
+    rig=auto        (auto | always | off: 15-part rig & 3D N64 weapons)
+    veh_ik=on       (on | off: 2-bone steering wheel hand IK in vehicles)
 
 --------------------------------------------------------------------------------
-  DEPANNAGE (TROUBLESHOOTING)
+  TROUBLESHOOTING
 --------------------------------------------------------------------------------
 
-  * "ROM invalide / SHA-256 different" :
-    Seule la ROM Super Mario 64 version US (8 388 608 octets) est supportee.
-    SHA-256 attendu apres conversion .z64 :
+  * "Invalid ROM / SHA-256 mismatch":
+    Only the Super Mario 64 (USA) ROM (8,388,608 bytes) is supported.
+    Expected SHA-256 after .z64 conversion:
       17CE077343C6133F8C9F2D6D6D9A4AB62C8CD2AA57C40AEA1F490B4C8BB21D91
-    Les versions EUR/PAL, JP, Shindou ou ROM hacks ne fonctionnent pas.
+    EUR/PAL, JP, Shindou, or ROM hacks will not work.
 
-  * Le mod ne s'active pas en jeu quand j'appuie sur F3 :
-    1. Verifiez que le bouton VISE dans le launcher VODKA 0.7.7 est bien ACTIVE
-       (si xinput1_4.dll est renomme en .off/.disabled, mods\vise_bootstrap.dll
-       se met volontairement en veille pour respecter votre choix VODKA).
-    2. Verifiez que <VODKA>\plugins\Vice64\baserom.us.z64 est present.
-    3. Consultez le journal : <VODKA>\plugins\Vice64\native.log et <VODKA>\vise.log.
+  * Nothing happens when I press F3 in-game:
+    1. Open VODKA Launcher -> Mods and confirm both VISE and Vice64.asi are
+       enabled (if xinput1_4.dll is renamed to .off/.disabled,
+       mods\vise_bootstrap.dll intentionally stays dormant to respect your
+       VODKA toggle).
+    2. Confirm <VODKA>\plugins\Vice64\baserom.us.z64 exists.
+    3. Check the logs: <VODKA>\vise.log and <VODKA>\plugins\Vice64\native.log.
 
-  * Erreur de fichier verrouille pendant l'installation :
-    Fermez completement vodka.exe puis relancez Install-Vice64.cmd.
+  * File locked error during install:
+    Close vodka.exe completely, then re-run Install-Vice64.cmd.
 
-  * Utilisation en ligne de commande (CLI) :
-    Install-Vice64.cmd /install -VodkaDir "C:\Chemin\VODKA" -RomPath "C:\sm64.z64"
-    Install-Vice64.cmd /uninstall -VodkaDir "C:\Chemin\VODKA"
+  * Command-line (CLI) usage:
+    Install-Vice64.cmd /install -VodkaDir "C:\Path\To\VODKA" -RomPath "C:\sm64.z64"
+    Install-Vice64.cmd /uninstall -VodkaDir "C:\Path\To\VODKA"
 
 --------------------------------------------------------------------------------
-  DESINSTALLATION PROPRE
+  CLEAN 1-CLICK UNINSTALL
 --------------------------------------------------------------------------------
 
-  Fermez vodka.exe, puis double-cliquez sur "Uninstall-Vice64.cmd"
-  (ou lancez "Install-Vice64.cmd /uninstall").
+  Close vodka.exe, then double-click "Uninstall-Vice64.cmd"
+  (or run "Install-Vice64.cmd /uninstall").
 
-  - Supprime uniquement les fichiers installes par Vice64 (.vice64-install-manifest.json).
-  - Vous demande si vous souhaitez conserver votre ROM "baserom.us.z64".
-  - Conserve VISE intact si vous l'aviez deja ou si vous avez d'autres plugins .asi.
-  - Ne touche jamais a vodka.exe ni a vos sauvegardes GTA VI.
+  - Removes only files tracked in .vice64-install-manifest.json.
+  - Asks whether you want to keep or delete your "baserom.us.z64" ROM.
+  - Preserves VISE if it was pre-installed or if you have other .asi plugins.
+  - Never touches vodka.exe or your GTA VI save files.
 
-================================================================================
-  ENGLISH QUICK-START
-================================================================================
+--------------------------------------------------------------------------------
+  LEGAL NOTICE
+--------------------------------------------------------------------------------
 
-  1. Right-click "Vice64-0.9.0-VODKA.zip" -> "Extract All...".
-  2. Double-click "Install-Vice64.cmd".
-     - Auto-detects VODKA 0.7.7 and safely coexists with VISE 0.4.0.
-     - Pick your legal Super Mario 64 (US) ROM (.z64, .v64, or .n64 -- auto
-       byteswapped to .z64 and SHA-256 verified).
-  3. Launch VODKA 0.7.7 and press F3 (keyboard) or R3 + D-Pad Left (DualSense /
-     Xbox controller) in-game to toggle Mario (Jason) & Princess Peach (Lucia).
-
-  - Live config: <VODKA>\plugins\Vice64\tune.cfg (auto-reloads every 0.5s).
-  - Uninstall: double-click "Uninstall-Vice64.cmd" (optionally keeps your ROM
-    and preserves existing VISE / other .asi plugins).
-
-  LEGAL NOTICE:
   No Nintendo ROM or copyrighted game assets are included in this archive.
   You must supply your own legally obtained Super Mario 64 (US) ROM.
   Third-party licenses (libsm64 CC0, VISE MIT) are included in the "licenses\"

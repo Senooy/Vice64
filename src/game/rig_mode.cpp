@@ -434,7 +434,7 @@ RigTriggerResult RigModeState::evaluateRigTriggers(
                      now < interactHoldUntilMs || (pedRigUnlocked && interactSawGameTask);
 
     if (rigEnabled && !onFoot.wasSwimming) {
-        // Crouch belongs strictly to GTA VI armed mode (native Rond/B button!) — keep unarmed Mario 100% pure SM64!
+        // Crouch belongs strictly to GTA VI armed mode (native Circle/B button!) — keep unarmed Mario 100% pure SM64!
         if (inGtaCrouch) {
             inGtaCrouch = false;
             inv.call<void>(N::TASK::TASK_SET_CROUCH_MOVEMENT, h, 0, true);

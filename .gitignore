@@ -1,5 +1,7 @@
 # Build outputs & binaries
 build/
+release/
+SHA256SUMS.txt
 *.obj
 *.exp
 *.lib

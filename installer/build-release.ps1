@@ -3,7 +3,8 @@
 param(
     [string]$Version = '0.9.0',
     [string]$AsiPath = '',
-    [string]$OutputRoot = 'C:\Users\Admin\Documents\Codex\2026-12-12\d-games-vicelauncher\outputs\Vice64-Release',
+    [string]$OutputRoot = '',
+    [string]$ViseBundleDir = '',
     [switch]$SkipBootstrapBuild
 )
 
@@ -17,10 +18,16 @@ $Vice64Dir    = Split-Path -Parent $InstallerDir
 $WorkDir      = Split-Path -Parent $Vice64Dir
 $RootDir      = Split-Path -Parent $WorkDir
 
-$ViseBundleDir = Join-Path $WorkDir 'vise\VISE-Runner-Bundle-0.4.0-windows-x64'
-$StageName     = "Vice64-$Version-VODKA"
-$StageDir      = Join-Path $OutputRoot $StageName
-$ZipPath       = Join-Path $OutputRoot "$StageName.zip"
+if ([string]::IsNullOrWhiteSpace($OutputRoot)) {
+    $OutputRoot = Join-Path $Vice64Dir 'release'
+}
+if ([string]::IsNullOrWhiteSpace($ViseBundleDir)) {
+    $ViseBundleDir = Join-Path $WorkDir 'vise\VISE-Runner-Bundle-0.4.0-windows-x64'
+}
+
+$StageName = "Vice64-$Version-VODKA"
+$StageDir  = Join-Path $OutputRoot $StageName
+$ZipPath   = Join-Path $OutputRoot "$StageName.zip"
 
 function Write-Step {
     param([string]$Msg)
@@ -71,6 +78,16 @@ function Get-FileSha256Lower {
 }
 
 function Find-VcVars64 {
+    $vswhere = 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe'
+    if ([System.IO.File]::Exists($vswhere)) {
+        $instPath = (& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath 2>$null | Select-Object -First 1)
+        if (-not [string]::IsNullOrWhiteSpace($instPath)) {
+            $vc = Join-Path $instPath 'VC\Auxiliary\Build\vcvars64.bat'
+            if ([System.IO.File]::Exists($vc)) {
+                return $vc
+            }
+        }
+    }
     $candidates = @(
         'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat',
         'C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat',
@@ -81,16 +98,6 @@ function Find-VcVars64 {
     foreach ($c in $candidates) {
         if ([System.IO.File]::Exists($c)) {
             return $c
-        }
-    }
-    $vswhere = 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe'
-    if ([System.IO.File]::Exists($vswhere)) {
-        $instPath = (& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath 2>$null | Select-Object -First 1)
-        if (-not [string]::IsNullOrWhiteSpace($instPath)) {
-            $vc = Join-Path $instPath 'VC\Auxiliary\Build\vcvars64.bat'
-            if ([System.IO.File]::Exists($vc)) {
-                return $vc
-            }
         }
     }
     throw 'Could not locate Visual Studio vcvars64.bat to compile vise_bootstrap.cpp.'
@@ -184,16 +191,17 @@ $ResolvedSm64 = Resolve-FirstExisting -Label 'sm64.dll' -Paths @(
 Write-Ok "Using sm64.dll     : $ResolvedSm64"
 
 $ResolvedTune = Resolve-FirstExisting -Label 'tune.cfg' -Paths @(
-    (Join-Path $RootDir   'outputs\Vice64\tune.cfg'),
-    (Join-Path $Vice64Dir 'tune.cfg')
+    (Join-Path $Vice64Dir 'tune.cfg'),
+    (Join-Path $RootDir   'outputs\Vice64\tune.cfg')
 )
 Write-Ok "Using tune.cfg     : $ResolvedTune"
 
 $ResolvedLibSm64Lic = Resolve-FirstExisting -Label 'LICENSE-libsm64.md' -Paths @(
-    (Join-Path $RootDir 'outputs\Vice64\LICENSE-libsm64.md'),
-    (Join-Path $WorkDir 'sm64\LICENSE.md')
+    (Join-Path $Vice64Dir 'licenses\LICENSE-libsm64.md'),
+    (Join-Path $WorkDir   'sm64\LICENSE.md')
 )
 $ResolvedViseLic = Resolve-FirstExisting -Label 'VISE MIT license' -Paths @(
+    (Join-Path $Vice64Dir    'licenses\LICENSE-VISE-MIT.txt'),
     (Join-Path $ViseBundleDir 'licenses\VISE.txt')
 )
 
@@ -273,6 +281,11 @@ Compress-Archive -LiteralPath $StageDir -DestinationPath $ZipPath -CompressionLe
 
 $zipInfo = [System.IO.FileInfo]::new($ZipPath)
 $zipSha  = Get-FileSha256Lower -Path $ZipPath
+
+# Also write a top-level SHA256SUMS.txt for the ZIP archive itself
+$zipShaFile = Join-Path $OutputRoot 'SHA256SUMS.txt'
+[System.IO.File]::WriteAllText($zipShaFile, ("$zipSha  $StageName.zip`n"), $UTF8_NO_BOM)
+
 Write-Host ''
 Write-Host '======================================================================' -ForegroundColor Green
 Write-Host " Vice64 v$Version Release Package Ready!" -ForegroundColor Green
@@ -280,4 +293,5 @@ Write-Host '====================================================================
 Write-Host " Folder  : $StageDir"
 Write-Host (" ZIP     : {0} ({1:N2} MB)" -f $ZipPath, ($zipInfo.Length / 1MB))
 Write-Host " SHA-256 : $zipSha"
+Write-Host " Checksum: $zipShaFile"
 Write-Host ''

@@ -116,10 +116,10 @@ void InputPoller::poll() {
             b |= (wb & 0x4000) != 0;                                // X = Punch / Dive
             z |= (wb & 0x0200) != 0;                                // RB = SM64 Crouch / Long Jump / Ground Pound
             bljBtn |= (wb & 0x0040) != 0;                           // L3 = Instant BLJ Turbo Test
-            crouchBtn |= (wb & 0x2000) != 0;                        // B (Circle/Rond) = Native GTA VI Crouch (armed)
+            crouchBtn |= (wb & 0x2000) != 0;                        // B (Circle) = Native GTA VI Crouch (armed)
             l1Btn |= (wb & 0x0100) != 0;                            // LB = Weapon Wheel / Instant Draw & Holster
             l2Btn |= (st.Gamepad.bLeftTrigger > 60);                // LT = NPC Lock-On / Aim
-            r2Btn |= (st.Gamepad.bRightTrigger > 60);               // RT = Attack / Door Breach Kick
+            r2Btn |= (st.Gamepad.bRightTrigger > 60);               // RT = Bowser-Spin Grab / Attack / Door Breach Kick
             camResetBtn |= ((wb & 0x0080) != 0 && (wb & 0x0004) == 0); // R3 tap = Center Lakitu Camera Behind Mario
             enterBtn |= (wb & 0x8000) != 0;                         // Y = Enter Vehicle
             toggle |= (wb & 0x0080) != 0 && (wb & 0x0004) != 0;     // R3 + D-Pad Left
@@ -148,14 +148,14 @@ void InputPoller::poll() {
         if (slots_[k].isSony) {
             a |= (j.dwButtons & 2) != 0;                                   // Cross = Jump
             b |= (j.dwButtons & 1) != 0;                                   // Square = Punch / Dive
-            crouchBtn |= (j.dwButtons & 4) != 0;                           // Circle (Rond) = Native GTA VI Crouch
+            crouchBtn |= (j.dwButtons & 4) != 0;                           // Circle = Native GTA VI Crouch
             enterBtn |= (j.dwButtons & 8) != 0;                            // Triangle = Enter Vehicle
             camResetBtn |= ((j.dwButtons & 2048) != 0 && j.dwPOV != 27000); // R3 tap = Center Lakitu Camera Behind Mario
             z |= (j.dwButtons & 32) != 0;                                  // R1 = SM64 Crouch / Long Jump / Ground Pound (BLJ)
             bljBtn |= (j.dwButtons & 1024) != 0;                           // L3 = Instant BLJ Turbo Test
             l1Btn |= (j.dwButtons & 16) != 0;                              // L1 = Weapon Wheel / Instant Draw & Holster
             l2Btn |= (j.dwButtons & 64) != 0;                              // L2 = NPC Lock-On / Aim
-            r2Btn |= (j.dwButtons & 128) != 0;                             // R2 = Attack / Door Breach Kick
+            r2Btn |= (j.dwButtons & 128) != 0;                             // R2 = Bowser-Spin Grab / Attack / Door Breach Kick
             toggle |= (j.dwButtons & 2048) != 0 && j.dwPOV == 27000;       // R3 + D-Pad Left
         } else {
             a |= (j.dwButtons & 1) != 0;                                   // Generic A/Button1 = Jump

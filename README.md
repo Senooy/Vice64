@@ -10,272 +10,342 @@
 ![API](https://img.shields.io/badge/Direct3D%2012-Standalone%20Hook-8A2BE2?style=for-the-badge)
 ![Performance](https://img.shields.io/badge/Duo%20Frame%20Cost-~31%20%C2%B5s-brightgreen?style=for-the-badge)
 
-*Full Story Mode playable from A to Z • Simultaneous Duo (Mario + Peach) • 100% unmodified `vodka.exe`*
+*Full Story Mode playable from A to Z • Simultaneous Mario & Peach Duo • SM64 Bowser-Spin Throws • 100% unmodified `vodka.exe`*
 
 </div>
 
 ---
 
-## Sommaire
+## Table of Contents
 
-- [Aperçu & Fonctionnalités](#aperçu--fonctionnalités)
-- [Installation rapide (1 clic — VODKA 0.7.7+)](#installation-rapide-1-clic--vodka-077)
-- [Installation manuelle](#installation-manuelle)
-- [Commandes en jeu](#commandes-en-jeu)
-- [Réglages en direct (`tune.cfg`)](#réglages-en-direct-tunecfg)
-- [Dépannage & Désinstallation](#dépannage--désinstallation)
-- [Architecture & Guide Contributeur](#architecture--guide-contributeur)
-  - [Structure du projet](#structure-du-projet)
-  - [Comment fonctionne Vice64 sous le capot](#comment-fonctionne-vice64-sous-le-capot)
-  - [Compiler & lancer la suite de tests D3D12](#compiler--lancer-la-suite-de-tests-d3d12)
-  - [Règles de contribution & ABI GTA VI 1.0.2.1](#règles-de-contribution--abi-gta-vi-1021)
-- [Mention légale & Licences](#mention-légale--licences)
-
----
-
-## Aperçu & Fonctionnalités
-
-**Vice64** est un plugin natif C++20 (`.asi` pour **VISE**) qui intègre la vraie physique **Super Mario 64** (`libsm64`) et les modèles N64 authentiques directement dans le moteur de rendu différé (G-buffer Direct3D 12) de **GTA VI**, sans aucune modification de `vodka.exe` ni des archives du jeu.
-
-- **Mouvements & physique Super Mario 64 authentiques** : triple saut, long jump, backflip, plongeon, nage, combat SM64 (poings, coups de pied, charge au sol, Goomba stomp), BLJ turbo, ouverture fluide des portes déverrouillées et surf sur les véhicules.
-- **Duo simultané Mario + Princesse Peach N64 1996 (`duo=on`)** :
-  - **Jason** devient **Mario 64** ; **Lucia** devient la **Princesse Peach originale de 1996** (776 triangles + 6 textures RGBA16 extraites à chaud depuis ta propre ROM US SM64 — aucun asset Nintendo distribué).
-  - En mission, en balade, en voiture (conducteur + passager), en cinématique ou en Mode Photo, **les deux personnages s'affichent simultanément** dans le même draw call D3D12.
-- **Système complet d'armes, véhicules & histoire A-à-Z** :
-  - Rig 15 parties recalé sur le squelette GTA VI avec **armes 3D style N64** (pistolet, SMG, fusil à pompe, fusil d'assaut, sniper, lance-roquettes, Molotov, grenade, bombe collante, couteau, batte), armes dans le dos et jusqu'à **2 sacs de braquage N64**.
-  - Conduite avec **IK 2-os sur le volant**, interactions sociales **L2** (Saluer/Narguer), mini-jeux (coffres, cloneur de clés), couverture, échelles, cinématiques & intro.
-- **Audio & sous-titres préservés** :
-  - Synthétiseur audio N64 32 kHz stéréo issu de la ROM, répliques de Mario en *shuffle-bag* anti-répétition avec **100 % des sous-titres GTA VI conservés** (`voice_cut=off`).
-  - Quand tu contrôles **Princesse Peach (Lucia)**, la voix de Mario est automatiquement coupée pour qu'elle garde **sa voix native**.
-- **Rendu D3D12 natif compatible DLSS / Frame Generation / Reflex 2** :
-  - Écrit directement dans le G-buffer GTA VI (albédo, normales octaédriques 24-bit, matériaux PBR, **motion vectors `RT4` indépendants** pour Mario et Peach) + ombre portée dynamique adaptée à l'heure du jeu.
-  - Ultra-léger : **~31 µs/frame** sur une scène Duo complète (1 528 triangles), soit **< 0,2 %** d'une frame 60 FPS.
+- **Part 1 — Player Guide**
+  - [What is Vice64?](#what-is-vice64)
+  - [Simple 3-Step Installation (1-Click)](#simple-3-step-installation-1-click)
+  - [Controls Guide](#controls-guide)
+  - [Live Settings (`tune.cfg`)](#live-settings-tunecfg)
+  - [Manual Installation & Clean Uninstall](#manual-installation--clean-uninstall)
+  - [Troubleshooting](#troubleshooting)
+- **Part 2 — Under the Hood & Contributing**
+  - [Project Architecture](#project-architecture)
+  - [How Vice64 Works Technically](#how-vice64-works-technically)
+  - [Building from Source & Running Tests](#building-from-source--running-tests)
+  - [How to Contribute & Open a Pull Request](#how-to-contribute--open-a-pull-request)
+  - [GTA VI `1.0.2.1` Native ABI & RAGE9 Safety Rules](#gta-vi-1021-native-abi--rage9-safety-rules)
+- [Legal Notice & Licenses](#legal-notice--licenses)
 
 ---
 
-## Installation rapide (1 clic — VODKA 0.7.7+)
+# Part 1 — Player Guide
 
-### Prérequis
-1. **GTA VI (build 1.0.2.1)** fonctionnel sous **VODKA 0.7.7+** (aucune modification de `vodka.exe` requise).
-2. Ta propre **ROM légale Super Mario 64 (USA)** (`8 388 608` octets).
-   - Formats acceptés : `.z64`, `.v64` ou `.n64` — l'installeur convertit automatiquement `.v64`/`.n64` en `.z64` et vérifie le SHA-256 (`17ce077343c6133f8c9f2d6d6d9a4ab62c8cd2aa57c40aea1f490b4c8bb21d91`).
+## What is Vice64?
 
-### Installation en 3 étapes
-1. Télécharge et **extrais entièrement** l'archive `Vice64-0.9.0-VODKA.zip` (clic droit → *Extraire tout…*).
-2. Double-clique sur **`Install-Vice64.cmd`** :
-   - Détecte automatiquement ton dossier **VODKA** (`%APPDATA%\app.skuza.vodka\launcher-config.json` ou `%LOCALAPPDATA%\VODKA`).
-   - Installe le cœur minimal **VISE 0.4.0** si tu ne l'as pas déjà (ou coexiste proprement avec ton VISE existant sans écraser tes plugins ni ton `vise.ini`).
-   - Installe **`mods\vise_bootstrap.dll`** (qui permet à VISE de se charger même depuis le bouton **Play** du launcher VODKA 0.7.7) et **`plugins\Vice64.asi`**.
-   - Te demande de sélectionner (ou glisser-déposer) ta ROM US Super Mario 64.
-3. Lance **GTA VI** depuis le **launcher VODKA** normalement, puis appuie sur **`F3`** (clavier) ou **`R3 + Flèche Gauche`** (manette) en jeu !
+**Vice64** is a standalone C++20 mod (`.asi` plugin for **VISE**) that brings **real Super Mario 64 physics** (`libsm64`) and authentic 1996 N64 models directly into **GTA VI** on stock **VODKA 0.7.7+**, without ever modifying `vodka.exe` or your game archives.
+
+- **Authentic Super Mario 64 movement & combat**: double/triple jump, long jump, backflip, dive, swimming, ground pound, Goomba stomp, BLJ turbo, vehicle surfing, and smooth door traversal / breaching.
+- **SM64 Bowser-Spin Grab & Throw (`R2` / `RT`)**: grab nearby NPCs, vehicles, or dynamic props, spin them around Mario by rotating the Left Stick just like Bowser in SM64, and launch them across Vice City! NPCs transition straight into live **Euphoria ragdoll** so they bounce and splat naturally off walls and cars, and vehicles orbit around Mario with full physics.
+- **Simultaneous Mario + Original 1996 N64 Princess Peach Duo (`duo=on`)**:
+  - **Jason** becomes **Mario 64**; **Lucia** becomes the **original 1996 N64 Princess Peach** (776 triangles + 6 RGBA16 textures extracted at runtime from your own US SM64 ROM — zero copyrighted assets are distributed).
+  - In free roam, missions, cars (driver + passenger), cutscenes, and Photo Mode, **both characters render simultaneously**.
+- **Full Story Mode A-to-Z compatibility**:
+  - 15-part procedural rig mapped onto the GTA VI skeleton for **3D N64-style weapons** (pistol, SMG, shotgun, rifle, sniper, RPG, Molotov, grenade, sticky bomb, knife, bat), holstered back weapons, and up to **2 N64 heist duffel bags**.
+  - Driving with **2-bone steering wheel IK**, **L2** social interactions (Greet/Antagonize), minigames (safes, key cloners), wall cover, ladders, cutscenes, and New Game intro.
+- **Authentic SM64 Audio with GTA VI Subtitles Preserved**:
+  - Real-time 32 kHz stereo N64 synthesizer driven from your ROM, with anti-repetition shuffle-bag Mario voicelines and **100% of GTA VI subtitles preserved** (`voice_cut=off`).
+  - Playing as **Princess Peach (Lucia)** automatically mutes Mario's voicelines so she keeps her native voice.
+- **Native Direct3D 12 G-Buffer Rendering (DLSS / Frame Generation / Reflex 2 Ready)**:
+  - Renders directly into GTA VI's deferred G-buffer with proper lighting, dynamic soft shadows, and independent per-character motion vectors (`RT4`).
+  - Ultra-lightweight: **~31 µs/frame** for a full Mario + Peach Duo scene (< 0.2% of a 60 FPS frame budget).
+
+---
+
+## Simple 3-Step Installation (1-Click)
+
+### What You Need
+1. **GTA VI (`1.0.2.1`)** running on **VODKA `0.7.7+`** (unmodified `vodka.exe`).
+2. Your own **legally obtained Super Mario 64 (USA) ROM** (`8,388,608` bytes).
+   - `.z64`, `.v64`, and `.n64` are all accepted — the installer automatically byteswaps `.v64`/`.n64` to `.z64` and verifies the SHA-256 checksum (`17ce077343c6133f8c9f2d6d6d9a4ab62c8cd2aa57c40aea1f490b4c8bb21d91`).
+
+### Install in 3 Easy Steps
+1. **Download & Extract**
+   Download **`Vice64-0.9.0-VODKA.zip`** from the [Latest GitHub Release](https://github.com/Senooy/Vice64/releases/latest), right-click it, and click **Extract All…**
+   *(Do not run the installer directly from inside the ZIP preview.)*
+2. **Run `Install-Vice64.cmd`**
+   Double-click **`Install-Vice64.cmd`** in the extracted folder:
+   - Automatically locates your **VODKA** folder (`%APPDATA%\app.skuza.vodka\launcher-config.json` or `%LOCALAPPDATA%\VODKA`).
+   - Safely coexists with an existing **VISE** install (or installs the minimal VISE 0.4.0 core if you don't have it yet, without overwriting other plugins or your `vise.ini`).
+   - Installs **`mods\vise_bootstrap.dll`** and **`plugins\Vice64.asi`**.
+   - Opens a file picker so you can select your **Super Mario 64 (USA) ROM** *(tip: dropping your ROM next to `Install-Vice64.cmd` before launching it lets the installer auto-detect it!)*.
+3. **Launch & Play**
+   Start **GTA VI** normally from the **VODKA Launcher**. Once in-game, press **`F3`** (keyboard) or hold **`R3 + D-Pad Left`** (controller) to switch into Vice64! Press the same shortcut again at any time to toggle back.
 
 > [!TIP]
-> Dans le launcher **VODKA 0.7.7 → onglet Mods**, tu verras **VISE** et **`Vice64.asi`** avec un interrupteur 1-clic pour les activer/désactiver proprement (et `mods\vise_bootstrap.dll` respecte automatiquement l'interrupteur VISE OFF).
+> In **VODKA Launcher → Mods**, both **VISE** and **`Vice64.asi`** appear with a 1-click toggle. Turning VISE off in the launcher cleanly disables Vice64 too (`mods\vise_bootstrap.dll` automatically stays dormant when VISE is toggled off).
 
 ---
 
-## Installation manuelle
+## Controls Guide
 
-Si tu préfères tout placer à la main dans ton dossier VODKA (par défaut `%LOCALAPPDATA%\VODKA\`) :
+DualSense (USB & Bluetooth) and Xbox/XInput controllers work out of the box with zero configuration.
+
+| Action | DualSense (PS5) | Xbox / XInput | Keyboard |
+| :--- | :--- | :--- | :--- |
+| **Toggle Vice64 On / Off** | Hold **R3** + **D-Pad Left** | Hold **RS** + **D-Pad Left** | **`F3`** |
+| **Move** | Left Stick | Left Stick | `W A S D` / `Z Q S D` |
+| **Camera** | Right Stick | Right Stick | Mouse |
+| **Jump (Double / Triple) & Swim** | **Cross (✕)** | **A** | `Space` |
+| **Punch / Kick / Dive** | **Square (□)** | **X** | `J` |
+| **SM64 Crouch / Long Jump / Ground Pound / BLJ** | **R1** | **RB** | `Left Ctrl` |
+| **Bowser-Spin Grab & Throw** *(unarmed)* | **R2** + rotate **Left Stick** | **RT** + rotate **Left Stick** | `Left Click` + spin |
+| **Instant BLJ Turbo** *(speedrun test)* | **L3** | **LS** | `B` |
+| **Draw / Holster Weapon (Instant)** | Tap **L1** *(hold for wheel)* | Tap **LB** *(hold for wheel)* | `Tab` |
+| **Aim / NPC Social Lock-On (Greet, Antagonize)** | **L2** | **LT** | `Right Click` |
+| **Enter Vehicle / Loot / Interact / Safes** | **Triangle (△)** | **Y** | `F` / `E` |
+| **Native GTA VI Crouch** *(armed only)* | **Circle (○)** | **B** | `C` |
+| **Take Wall Cover** | **Circle (○)** | **B** | `E` |
+| **Recenter Camera Behind Mario** | **R3** *(short tap)* | **RS** *(short tap)* | `R` |
+
+### How Bowser-Spin Grab & Throw Works (`R2` / `RT`)
+1. Walk up to any **NPC**, **vehicle**, or movable prop while unarmed in Mario mode.
+2. **Hold `R2`/`RT`** *(or quick-tap `R2`/`RT`)* to grab them.
+3. **Spin the Left Stick in circles** to build angular momentum — Mario spins faster and plays the classic SM64 spin audio!
+4. **Release `R2`/`RT`** *(or tap `R2`/`Square` if you used quick-tap)* to launch them at full speed based on your spin rate. Press **`Cross`/`A`** to gently drop them instead.
+
+---
+
+## Live Settings (`tune.cfg`)
+
+Edit `<VODKA>\plugins\Vice64\tune.cfg` **while the game is running** — Vice64 watches the file timestamp and reloads changes automatically every `0.5s` with no restart needed. Upgrading Vice64 never overwrites your personal `tune.cfg` (defaults are stored in `tune.cfg.default`).
+
+| Key | Values | Default | Description |
+| :--- | :--- | :---: | :--- |
+| `char` | `auto` \| `mario` \| `peach` | `auto` | `auto`: Jason = Mario 64, Lucia = N64 Princess Peach |
+| `duo` | `on` \| `off` | `on` | Render Mario **and** Princess Peach simultaneously when together |
+| `auto_start` | `off` \| `on` | `off` | Enable Vice64 on frame 1 (ideal for New Game / Intro / trailers) |
+| `voice_cut` | `off` \| `ambient` \| `all` | `off` | `off` preserves 100% of GTA VI subtitles alongside Mario voicelines |
+| `vol` | `0.0` .. `1.0` | `0.75` | SM64 audio volume (auto-muted when playing as Princess Peach) |
+| `cam` | `centered` \| `gta` | `centered` | Pulled-back centered camera or native GTA VI camera |
+| `cam_dist` / `cam_h` | meters | `5.60` / `1.15` | On-foot camera distance and height |
+| `cam_aim_dist` / `cam_aim_h` / `cam_aim_right` | meters | `4.15` / `1.36` / `0.68` | Over-the-shoulder aiming camera framing |
+| `hide_mode` | `smart` \| `alpha` \| `hidden` | `smart` | `smart` keeps the ped out of DXR BVH (zero indoor flicker) + `alpha=0` on L2 |
+| `multipass` | `off` \| `on` | `off` | `off` = single G-buffer draw/frame (recommended; zero duplication) |
+| `rig` | `auto` \| `always` \| `off` | `auto` | `auto`: SM64 on foot/water, 15-part rig for weapons, cars & cutscenes |
+| `veh_ik` / `veh_lag` / `veh_scale` | `on`/`off`, float | `on` / `1.00` / `0.86` | Steering-wheel IK, speed camera compensation, vehicle model scale |
+
+---
+
+## Manual Installation & Clean Uninstall
+
+### Manual Folder Layout
+If you prefer installing manually into your VODKA directory (usually `%LOCALAPPDATA%\VODKA\`):
 
 ```text
 <VODKA>/
-├── vodka.exe                          # Stock, non modifié
-├── vise_core.dll                      # Cœur VISE 0.4.0
-├── xinput1_4.dll                      # Proxy VISE (lancement CLI + détection launcher)
-├── vise.ini                           # Config VISE
+├── vodka.exe                          # Stock, unmodified
+├── vise_core.dll                      # VISE 0.4.0 core
+├── xinput1_4.dll                      # VISE proxy (CLI launch + launcher detection)
+├── vise.ini                           # VISE config
 ├── profiles/
-│   ├── 1.0.2.1.json                   # Profil PE GTA VI 1.0.2.1
-│   └── natives.1.0.2.1.json           # Table des natives 1.0.2.1
+│   ├── 1.0.2.1.json                   # GTA VI 1.0.2.1 PE profile
+│   └── natives.1.0.2.1.json           # GTA VI 1.0.2.1 native hash table
 ├── mods/
-│   └── vise_bootstrap.dll             # Charge VISE en chemin absolu (contourne PreferSystem32)
+│   └── vise_bootstrap.dll             # Absolute-path VISE loader (bypasses PreferSystem32)
 └── plugins/
-    ├── Vice64.asi                     # Plugin Vice64
+    ├── Vice64.asi                     # Vice64 plugin
     └── Vice64/
-        ├── sm64.dll                   # Moteur libsm64
-        ├── tune.cfg                   # Réglages en direct
-        └── baserom.us.z64             # Ta ROM légale US SM64 (fournie par toi)
+        ├── sm64.dll                   # libsm64 runtime library
+        ├── tune.cfg                   # Live configuration
+        └── baserom.us.z64             # Your own legal SM64 (US) ROM
 ```
 
----
-
-## Commandes en jeu
-
-| Action | DualSense / Xbox | Clavier (AZERTY / QWERTY) |
-| :--- | :--- | :--- |
-| **Activer / Désactiver Vice64** | Maintenir **R3** + **Flèche Gauche** | **`F3`** |
-| **Déplacement** | Stick gauche | `Z Q S D` / `W A S D` |
-| **Sauter / Nager** | **Croix** / **A** | `Espace` |
-| **Coup de poing / Plongeon** | **Carré** / **X** | `J` / `F` |
-| **S'accroupir SM64 / Long Jump / Charge au sol** | **R1** / **RB** | `Ctrl gauche` |
-| **BLJ Turbo (test direct)** | **L3** | `B` |
-| **Sortir / Ranger une arme (instantané)** | Tap **L1** / **LB** (ou roue d'armes) | `Tab` |
-| **Viser / Interactions PNJ (Saluer, Narguer)** | **L2** / **LT** | Clic droit |
-| **Monter en voiture / Interagir / Coffre / Butin** | **Triangle** / **Y** | `E` / `F` |
-| **Se mettre à couvert** | **Rond** / **B** (armé) | `Q` / `E` |
-| **Attraper & faire tourner façon Bowser** | **R2** / **RT** + tourner le stick gauche (relâcher **R2** ou **Carré** pour lancer) | `Clic gauche` + tourner `ZQSD` |
+### Clean 1-Click Uninstall
+Close `vodka.exe` and double-click **`Uninstall-Vice64.cmd`** (or run `Install-Vice64.cmd /uninstall`):
+- Removes only the files tracked in `.vice64-install-manifest.json`.
+- Prompts whether to **keep or delete** your `baserom.us.z64` ROM.
+- Keeps VISE intact if you already had it installed or use other `.asi` plugins.
+- Never touches `vodka.exe` or your GTA VI saves.
 
 ---
 
-## Réglages en direct (`tune.cfg`)
+## Troubleshooting
 
-Modifie `<VODKA>\plugins\Vice64\tune.cfg` pendant que le jeu tourne : les changements sont rechargés automatiquement toutes les `0,5 s` (dès que le `mtime` du fichier change) sans redémarrer GTA VI.
-
-| Clé | Valeurs | Défaut | Effet |
-| :--- | :--- | :---: | :--- |
-| `char` | `auto` \| `mario` \| `peach` | `auto` | `auto` : Jason = Mario 64, Lucia = Princesse Peach N64 |
-| `duo` | `on` \| `off` | `on` | Affiche Mario **et** Princesse Peach simultanément en duo |
-| `auto_start` | `off` \| `on` | `off` | Active Vice64 dès la 1re frame (idéal Nouvelle Partie / Intro / Trailer) |
-| `voice_cut` | `off` \| `ambient` \| `all` | `off` | `off` conserve 100 % des sous-titres GTA VI |
-| `vol` | `0.0` .. `1.0` | `0.75` | Volume du synthétiseur audio SM64 (coupé auto sur Peach) |
-| `cam` | `centered` \| `gta` | `centered` | Caméra reculée centrée sur Mario ou caméra native GTA VI |
-| `cam_dist` / `cam_h` | mètres | `5.60` / `1.15` | Distance et hauteur de la caméra à pied |
-| `cam_aim_dist` / `cam_aim_h` / `cam_aim_right` | mètres | `4.15` / `1.36` / `0.68` | Cadrage de la caméra en visée armée |
-| `hide_mode` | `smart` \| `alpha` \| `hidden` | `smart` | `smart` retire le ped du BVH DXR (0 flicker intérieur) + `alpha=0` en L2 |
-| `multipass` | `off` \| `on` | `off` | `off` = 1 seul draw G-buffer/frame (recommandé, 0 duplication + 9,5× moins de draws) |
-| `rig` | `auto` \| `always` \| `off` | `auto` | `auto` : SM64 à pied/nage, Rig 15 parties pour armes, véhicules, cinématiques |
-| `veh_ik` / `veh_lag` / `veh_scale` | `on`/`off`, float | `on` / `1.00` / `0.86` | Mains sur le volant, compensation caméra en vitesse, échelle en voiture |
+- **Nothing happens when I press `F3` in-game**
+  1. Check `<VODKA>\vise.log` (confirms VISE loaded `Vice64.asi`) and `<VODKA>\plugins\Vice64\native.log` (shows exact error if `baserom.us.z64` is missing or has an invalid SHA-256).
+  2. Open **VODKA Launcher → Mods** and confirm **Native mods** (`vise_bootstrap.dll`) and **VISE** (`Vice64.asi`) are enabled.
+- **"Invalid ROM / SHA-256 mismatch" in the installer**
+  - Only the **Super Mario 64 (USA)** ROM (`8,388,608` bytes, `.z64` / `.v64` / `.n64`) is supported. EUR/PAL, JP, Shindou, and ROM hacks have different memory layouts and will not work.
+- **Why is `mods\vise_bootstrap.dll` required on VODKA 0.7.7+?**
+  - The VODKA 0.7.7 Tauri/WebView2 launcher inherits Windows `ProcessImageLoadPolicy: PreferSystem32=True`, causing Windows to load `System32\xinput1_4.dll` instead of the local VISE proxy. VODKA's `mods\` loader loads DLLs by absolute path (bypassing `PreferSystem32` cleanly) while `vise_bootstrap.dll` still honors the launcher's VISE On/Off toggle.
+- **Command-line (CLI) automation**
+  ```cmd
+  Install-Vice64.cmd /install -VodkaDir "C:\Path\To\VODKA" -RomPath "C:\Path\To\sm64.z64" -Yes
+  Install-Vice64.cmd /uninstall -VodkaDir "C:\Path\To\VODKA" -Yes
+  ```
 
 ---
 
-## Dépannage & Désinstallation
+# Part 2 — Under the Hood & Contributing
 
-- **Rien ne se passe quand j'appuie sur `F3`** :
-  1. Vérifie `<VODKA>\vise.log` (confirme que VISE a chargé `Vice64.asi`) et `<VODKA>\plugins\Vice64\native.log` (indique la raison exacte si `baserom.us.z64` est absente ou a un mauvais SHA-256).
-  2. Vérifie dans **VODKA Launcher → Mods** que **Native mods** (`vise_bootstrap.dll`) et **VISE** (`Vice64.asi`) sont bien activés.
-- **Pourquoi `mods\vise_bootstrap.dll` est-il nécessaire sur VODKA 0.7.7 ?**
-  Le launcher Tauri/WebView2 de VODKA 0.7.7 hérite de la stratégie Windows `ProcessImageLoadPolicy: PreferSystem32=True`, ce qui fait charger `System32\xinput1_4.dll` au lieu du proxy VISE local. Le dossier `mods\` de VODKA charge les `.dll` par chemin absolu (jamais détourné par `PreferSystem32` ni par `ViceHook.dll`), tout en respectant l'interrupteur VISE OFF du launcher.
-- **Désinstallation en 1 clic** : double-clique sur **`Uninstall-Vice64.cmd`** (lit `.vice64-install-manifest.json`, propose de garder ou supprimer ta ROM, et ne touche jamais à `vodka.exe`, tes sauvegardes ou tes autres mods).
+Want to understand how Vice64 works, tweak a mechanic, add a new N64 character, or open a Pull Request? Here is everything you need to get started.
 
----
+## Project Architecture
 
-## Architecture & Guide Contributeur
-
-### Structure du projet
-
-Le projet suit un **DAG strictement acyclique** (`core` → `audio` / `rig` / `sim` → `render` → `game`), compilé en **24 unités de compilation C++20** avec zéro état global lâche (tout est possédé par `Vice64Runtime`) :
+Vice64 is organized as a **strictly acyclic 24-translation-unit C++20 DAG** (`core` → `audio` / `rig` / `sim` → `render` → `game`) with zero loose global state (all runtime state is owned by `Vice64Runtime`):
 
 ```text
-work/vice64/
 ├── src/
-│   ├── core/                    # Aucune dépendance D3D12 ou VISE
-│   │   ├── math.h               # V, Basis, makeBasis, wrapPi, lerpAngle, worldToSm64/sm64ToWorld, constexpr joaat32
-│   │   ├── log.h / .cpp         # Logging horodaté thread-safe + dataDir dynamique (GetModuleHandleExW)
-│   │   ├── config.h / .cpp      # TuneConfig (atomics) + reloadIfChanged() basé sur GetFileAttributesExW mtime
-│   │   └── input.h / .cpp       # DualSense/winmm + XInput (poll uniquement les slots actifs de xiMask_) + clavier
+│   ├── core/                    # Zero D3D12 or VISE dependencies
+│   │   ├── math.h               # V, Basis, makeBasis, wrapPi, lerpAngle, SM64<->World transforms, constexpr joaat32
+│   │   ├── log.h / .cpp         # Thread-safe timestamped logger + dynamic dataDir via GetModuleHandleExW
+│   │   ├── config.h / .cpp      # Atomic TuneConfig + mtime-based reloadIfChanged()
+│   │   └── input.h / .cpp       # DualSense (winmm) + XInput (active-slot mask) + keyboard polling
 │   ├── audio/
-│   │   ├── shuffle_bag.h        # ShuffleBag<N> générique Fisher-Yates anti-répétition
-│   │   └── audio_engine.h/.cpp  # waveOut 32 kHz stéréo SM64 + mute instantané pour Princesse Peach
+│   │   ├── shuffle_bag.h        # Generic Fisher-Yates anti-repeat ShuffleBag<N>
+│   │   └── audio_engine.h/.cpp  # 32 kHz stereo waveOut SM64 synthesizer + instant mute for Peach
 │   ├── rig/
-│   │   ├── peach_rom.h / .cpp   # Décompresseur Nintendo MIO0 (group10 @ 0x16D870) + parseur Fast3D + 6 RGBA16
-│   │   ├── rig_types.h          # 15 slices Mario, 16 tags SKEL_* RAGE9, GtaPose, AttachFrame, WepKind, CarriedWeapons
-│   │   ├── skeleton_rig.h/.cpp  # Capture A-pose, IK 2-os bras/jambes, emitters Mario/Peach précalculés par partie
-│   │   └── weapon_meshes.h/.cpp # Animateur procédural armé + 11 armes 3D N64 + 2 sacs de braquage
+│   │   ├── peach_rom.h / .cpp   # Nintendo MIO0 decompressor (group10 @ 0x16D870) + Fast3D parser + 6 RGBA16 textures
+│   │   ├── rig_types.h          # 15 Mario slices, 16 RAGE9 SKEL_* bones, GtaPose, WepKind, CarriedWeapons
+│   │   ├── skeleton_rig.h/.cpp  # A-pose capture, 2-bone arm/leg IK, pre-indexed Mario/Peach part emitters
+│   │   └── weapon_meshes.h/.cpp # Procedural armed animator + 11 3D N64 weapons + 2 heist duffel bags
 │   ├── sim/
-│   │   ├── sim_types.h          # SimFrame + constantes d'actions/animations SM64
-│   │   └── sm64_sim.h / .cpp    # Pont libsm64, vérif SHA-256 ROM (BCrypt), savePrevPose() zéro-copie (pointer swap)
-│   ├── render/                  # Aucune dépendance VISE (testable 100% hors-ligne!)
-│   │   ├── scene_types.h        # Vertex64 (52 B), ShadowVert64 (24 B), Scene64, History64 (8 B/Projection)
-│   │   ├── depth_probe.h / .cpp # Requête d'occlusion D3D12 + Marker COM pour validation visibilité
-│   │   ├── gpu_pipeline.h/.cpp  # HLSL G-buffer (6 RTs) & ombre, 10 PSOs, UploadRing64 (32 slots), Prewarm threadpool
-│   │   ├── scene_renderer.h/.cpp# Double-buffer Scene64 lock-free, grille d'ombre 7x7, History64 1-div/sommet
-│   │   ├── d3d12_hook.h / .cpp  # Hook COM vtable + IAT D3D12CreateDevice optimisé x10 (cache RTV/DSV lock-free 16k)
-│   │   └── exports.cpp          # Exports C Vice64SceneV2 / Vice64DepthV1 (compatibilité host-bridge & tests)
-│   └── game/                    # Couche d'intégration GTA VI 1.0.2.1 (VISE SDK)
-│       ├── game_types.h         # Aliases VISE, hashes INPUT_* constexpr, PedPoseCache (headAxis caché)
-│       ├── world_probe.h / .cpp # Raycasts sol/eau/soleil, DoorTracker, queryGtaPoseForPed, queryPedCrouchHeights (2 os)
-│       ├── ped_visual.h / .cpp  # Dirty-tracking visibilité ped + PedWeaponTracker unifié joueur/partenaire
-│       ├── camera.h / .cpp      # Caméra centrée reculée (G::Freecam + wall-collision + dismiss idle cam)
-│       ├── combat.h / .cpp      # HitCooldown + attaques SM64 (poing, ground pound, stomp)
-│       ├── voice_swap.h / .cpp  # Détection dialogue GTA VI throttled + préservation sous-titres
-│       ├── partner_duo.h / .cpp # Détection partenaire (PLAYER::_GET_PARTNER_PED / CPedGroup / véhicule) + append 60 FPS
-│       ├── vehicle_mode.h/.cpp  # Conduite, IK volant, compensation 1-frame caméra, sortie propre sans TP
-│       ├── rig_mode.h / .cpp    # Switch L1 instantané, déclencheurs rig/interactions/échelles, rendu armé/rig
-│       ├── sm64_mode.h / .cpp   # Boucle SM64 30 Hz + raycasts réduits x5–x15 + couverture + BLJ + surf véhicule
-│       └── plugin.h / .cpp      # Vice64Runtime, orchestrateur onTick(), VISE_PLUGIN_ENTRY / SHUTDOWN
+│   │   ├── sim_types.h          # SimFrame + SM64 action/animation IDs (including Bowser-Spin 0xB5..0xB8)
+│   │   └── sm64_sim.h / .cpp    # libsm64 bridge, BCrypt SHA-256 ROM verifier, zero-copy pointer-swap savePrevPose()
+│   ├── render/                  # Zero VISE dependencies (100% testable offline via test-native.exe!)
+│   │   ├── scene_types.h        # Vertex64 (52 B), ShadowVert64 (24 B), Scene64, History64 (8 B/projection)
+│   │   ├── depth_probe.h / .cpp # D3D12 occlusion query + COM marker for visibility testing
+│   │   ├── gpu_pipeline.h/.cpp  # G-buffer (6 RTs) & shadow HLSL shaders, 10 PSOs, UploadRing64 (32 slots), threadpool prewarm
+│   │   ├── scene_renderer.h/.cpp# Lock-free double-buffered Scene64, 7x7 terrain shadow grid, 1-div/vertex History64
+│   │   ├── d3d12_hook.h / .cpp  # COM vtable + IAT D3D12CreateDevice hook (lock-free 16k RTV/DSV cache, 1-branch bailout)
+│   │   └── exports.cpp          # C exports (Vice64SceneV2, Vice64DepthV1) for offline test harness
+│   └── game/                    # GTA VI 1.0.2.1 integration layer (VISE SDK)
+│       ├── game_types.h         # VISE aliases, constexpr INPUT_* hashes, PedPoseCache
+│       ├── world_probe.h / .cpp # Ground/water/sun raycasts, DoorTracker (null-safe _IS_PROP_A_DOOR), pose & crouch queries
+│       ├── ped_visual.h / .cpp  # Dirty-tracked ped hiding + unified player/partner PedWeaponTracker
+│       ├── camera.h / .cpp      # Pulled-back centered camera (G::Freecam + wall collision + idle-cam dismissal)
+│       ├── combat.h / .cpp      # HitCooldown + SM64 melee/ground-pound/stomp hit resolution
+│       ├── voice_swap.h / .cpp  # Throttled GTA VI dialogue watcher + subtitle preservation
+│       ├── partner_duo.h / .cpp # Partner discovery (PLAYER::_GET_PARTNER_PED / CPedGroup / vehicle) + 60 FPS Duo append
+│       ├── vehicle_mode.h/.cpp  # Driving, steering wheel IK, 1-frame velocity lag compensation, clean exit
+│       ├── rig_mode.h / .cpp    # Instant L1 draw/holster, rig/interaction/ladder/door-breach triggers, armed rendering
+│       ├── sm64_mode.h / .cpp   # 30 Hz SM64 physics, reduced raycasts, BLJ, vehicle surfing, R2 Bowser-Spin grab & throw
+│       └── plugin.h / .cpp      # Vice64Runtime, onTick() orchestrator, VISE_PLUGIN_ENTRY / SHUTDOWN
 ├── installer/
-│   ├── Install-Vice64.cmd       # Installeur 1-clic hybride batch + PowerShell 5.1 (auto-détection + byteswap ROM)
-│   ├── Uninstall-Vice64.cmd     # Désinstalleur propre basé sur manifeste
-│   ├── build-release.ps1        # Génère vise_bootstrap.dll + dossier + ZIP sans ROM + SHA256SUMS.txt
-│   └── README.txt               # Notice utilisateur embarquée dans le ZIP
-├── vise_bootstrap.cpp           # Chargeur VISE pour VODKA 0.7.7+ mods\vise_bootstrap.dll
-├── test-native.cpp              # Suite de tests D3D12 hors-ligne (80+ assertions) + microbenchmark Duo
-├── native-build.cmd             # Build MSVC C++20 parallèle (/MP /arch:AVX2 /GL /LTCG)
-├── sm64.def                     # Export definitions pour sm64.lib (delay-load)
-└── tune.cfg                     # Configuration par défaut
+│   ├── Install-Vice64.cmd       # 1-Click hybrid batch + PowerShell 5.1 installer (auto-detect + ROM byteswap)
+│   ├── Uninstall-Vice64.cmd     # Manifest-based clean uninstaller
+│   ├── build-release.ps1        # Builds vise_bootstrap.dll + stages ROM-free ZIP + SHA256SUMS.txt
+│   └── README.txt               # End-user quick-start bundled inside the release ZIP
+├── licenses/                    # Third-party licenses (libsm64 CC0, VISE MIT)
+├── vise_bootstrap.cpp           # VODKA 0.7.7+ mods\vise_bootstrap.dll VISE loader
+├── test-native.cpp              # Offline D3D12 + physics + rig test suite (80+ assertions) & Duo microbenchmark
+├── native-build.cmd             # Parallel MSVC C++20 build (/MP /arch:AVX2 /GL /LTCG)
+├── sm64.def                     # Delay-load export definitions for sm64.lib
+└── tune.cfg                     # Default live configuration
 ```
 
 ---
 
-### Comment fonctionne Vice64 sous le capot
+## How Vice64 Works Technically
 
-1. **Rendu D3D12 autonome sur `vodka.exe` non modifié** (`src/render/d3d12_hook.cpp` & `gpu_pipeline.cpp`) :
-   - Intercepte `ID3D12Device` / `ID3D12GraphicsCommandList` par patching de vtable COM (plus IAT `D3D12CreateDevice` + fallback `D3D12Core.dll` en chargement tardif).
-   - Détecte la passe G-buffer GTA VI (`6 RTs : 29/28/28/28/34/28`, Reversed-Z `GREATER_EQUAL`) et écrit directement :
-     - `RT0` (`R8G8B8A8_UNORM_SRGB`) : albédo linéaire + `matId = 0`
-     - `RT1` (`R8G8B8A8_UNORM`) : gloss + normale monde octaédrique 24-bit
-     - `RT2` / `RT3` : paramètres PBR diélectriques (`f0`, courbure neutre, dry) ; `RT5` masqué
-     - `RT4` (`R16G16_FLOAT`) : vecteurs de mouvement en pixels (`prevScreen - currScreen`) calculés dans `History64` avec **deux tampons séparés** (`prior[]` pour le joueur, `priorPartner[]` pour le partenaire Duo) afin que DLSS / Frame Generation / Reflex 2 ne subissent aucun décalage d'index quand Mario tire ou change d'arme.
-   - Injecte l'ombre portée douce (`7×7` grille conforme au relief) dans la passe **HDR forward `READ_ONLY_DEPTH`** (`rt0 = 26` ou `10`, `dsvFlags & 1`), ce qui arme aussi de façon atomique l'incrément d'ID de frame GPU pour la frame suivante (empêchant toute désynchronisation entre les 8 worker threads D3D12 de VODKA).
-2. **Hot path D3D12 optimisé pour ~10 000 draws/frame sur 8 threads** :
-   - Zéro compteur atomique partagé dans les hooks chauds ; `PassKind` et `eligible` précalculés une seule fois dans `OMSetRenderTargets` / `RSSetViewports` / `RSSetScissorRects` → bailout 1-branche sur les 4 hooks Draw.
-   - `CmdListState` compact (~800 B, bitmasks `rootMask` / `constMask`, restauration par `_BitScanForward`), cache RTV/DSV **lock-free** direct-mapped 16 384 entrées (empaqueté sur `uint64_t`), cache MRU 4 slots `thread_local` par worker, double-buffer `Scene64` lock-free entre le thread script et les worker threads GPU.
-3. **Extraction live de Princesse Peach 1996** (`src/rig/peach_rom.cpp`) :
-   - Décompresse le segment `group10` (`0x16D870`) de `baserom.us.z64` en mémoire via MIO0, décode les 6 textures RGBA16 dans la rangée 1 (`y = 64..127`) de l'atlas `704×128`, et parse les display lists Fast3D des 11 membres articulés (`776` triangles).
-4. **Optimisation du script thread GTA VI** (`src/game/`) :
-   - Réduction de ~220–245 natives/tick à ~25–55 natives/tick et de 31 raycasts/tick à 5–8 en mouvement (1–2 à l'arrêt) via caches handles/armes/os, round-robin des attach-points, 2 os seulement en mode Armé, et `constexpr joaat32` sur tous les noms d'inputs/os.
+1. **Standalone Direct3D 12 G-Buffer Injection** (`src/render/d3d12_hook.cpp`, `gpu_pipeline.cpp`, `scene_renderer.cpp`)
+   - Hooks `ID3D12Device` / `ID3D12GraphicsCommandList` via COM vtable patching + `D3D12CreateDevice` IAT hook (with late-load `D3D12Core.dll` fallback) on unmodified `vodka.exe`.
+   - Identifies GTA VI's deferred G-buffer pass (`6 RTs: 29/28/28/28/34/28`, Reversed-Z `GREATER_EQUAL`) and writes directly:
+     - `RT0` (`R8G8B8A8_UNORM_SRGB`): linear albedo + `matId = 0`
+     - `RT1` (`R8G8B8A8_UNORM`): gloss + 24-bit octahedral world normal
+     - `RT2` / `RT3`: dielectric PBR parameters (`f0`, neutral curvature, dry); `RT5` masked
+     - `RT4` (`R16G16_FLOAT`): screen-space pixel motion vectors (`prevScreen - currScreen`) computed in `History64` using **separate history buffers** (`prior[]` for the player, `priorPartner[]` for the Duo partner) so DLSS, Frame Generation, and Reflex 2 never suffer vertex-index jitter when Mario equips weapons or toggles Duo.
+   - Injects a soft `7×7` terrain-conforming shadow during the **HDR forward `READ_ONLY_DEPTH`** pass (`rt0 = 26` or `10`, `dsvFlags & 1`), which also atomically advances the GPU frame ID for VODKA's 8 D3D12 worker threads.
+   - Optimized for ~10,000 draws/frame across 8 threads: zero shared atomic counters on hot draw hooks, precomputed `PassKind`/`eligible` flags in `OMSetRenderTargets` (1-branch bailout on all 4 Draw hooks), compact ~800 B `CmdListState` restored via `_BitScanForward`, lock-free 16,384-entry direct-mapped RTV/DSV descriptor cache, and lock-free double-buffered `Scene64`.
+
+2. **Runtime 1996 N64 Princess Peach Extraction** (`src/rig/peach_rom.cpp`)
+   - Decompresses segment `group10` (`0x16D870`) from the user's local `baserom.us.z64` in memory using Nintendo's MIO0 algorithm, decodes 6 RGBA16 textures into row 1 (`y = 64..127`) of the `704×128` atlas, and parses the Fast3D display lists for Peach's 11 articulated body parts (`776` triangles).
+
+3. **Bowser-Spin Live Euphoria Ragdoll & Vehicle Orbiting** (`src/game/sm64_mode.cpp`)
+   - Mirrors SM64's `act_holding_bowser` circular Left Stick angular acceleration (`MARIO_ANIM_GRAB_BOWSER` `0xB5` → `HOLDING_BOWSER` `0xB8` → `SWINGING_BOWSER` `0xB6` → `RELEASE_BOWSER` `0xB7`).
+   - **NPCs**: clears ped blocking flags and tasks (`clear_ped_tasks(ped, true)`), triggers an authentic live Euphoria ragdoll via an invisible/silent horizontal `ExplosionTag::DirAir (52)` impulse while preserving ped HP, disables collision *only* against Mario (`SET_ENTITY_NO_COLLISION_ENTITY`), and orbits them smoothly using a velocity spring (`set_velocity` only — zero `set_coords`/`set_rotation` overrides, eliminating T-posing and preserving wall/car collisions).
+   - **Vehicles & Props**: applies `set_rotation_rad` → `set_coords(orbitPos)` → `set_velocity(tangVel)` in that exact order (in RAGE9, setting rotation after velocity zeros linear momentum) so vehicles cleanly orbit Mario with full world collisions intact.
+
+4. **Script-Thread Native & Raycast Reduction** (`src/game/`)
+   - Reduced per-tick overhead from ~220–245 natives/tick and 31 raycasts/tick down to **~25–55 natives/tick** and **5–8 raycasts/tick** while moving (1–2 idle) via weapon/handle/bone caching, round-robin attachment probing, 2-bone crouch queries in armed mode, and `constexpr joaat32` input/bone hashes.
 
 ---
 
-### Compiler & lancer la suite de tests D3D12
+## Building from Source & Running Tests
 
-#### Prérequis de build
-- **Visual Studio 2022 Build Tools** (x64, MSVC C++20)
-- Headers **VISE SDK** dans `..\sdk\include` (`vise.hpp`, `vise_game.hpp`, `vise_natives.hpp`)
-- Headers & import lib **`libsm64`** dans `..\sm64\src` (`libsm64.h`) + `sm64.lib` / `sm64.dll`
+### Build Prerequisites
+- **Visual Studio 2022** (Build Tools, Community, Professional, or Enterprise — x64 MSVC C++20)
+- **VISE SDK headers** (`vise.hpp`, `vise_game.hpp`, `vise_natives.hpp`) — default path `..\sdk\include`, or set `VISE_SDK_INC`
+- **`libsm64` headers & import library** (`libsm64.h`, `sm64.lib`, `sm64.dll`) — default path `..\sm64\src`, or set `SM64_SRC`
 
-#### Compilation (`Vice64Native.asi` + `test-native.exe`)
+### Compile (`Vice64Native.asi` + `test-native.exe`)
 ```cmd
 native-build.cmd
 ```
-Sorties générées :
-- `Vice64Native.asi` — vérifiable avec `dumpbin /EXPORTS Vice64Native.asi` (doit exporter exactement `Vice64DepthV1`, `Vice64SceneV2`, `vise_plugin_init`, `vise_plugin_shutdown`).
-- `test-native.exe` — suite de tests autonome (physique SM64, nage, rig 15 parties, IK volant/arme, armes/throwables/sacs N64, Peach ROM 1996, Duo 1 528 tris, shuffle-bag, mute Peach, reprojection MV, rendu D3D12 G-buffer + depth + shadow + hook standalone, et microbenchmark).
+- `native-build.cmd` auto-discovers Visual Studio 2022 via `vswhere.exe` and compiles all 24 C++20 translation units in parallel (`/MP /O2 /arch:AVX2 /GL /LTCG`).
+- Verify the 4 required DLL exports:
+  ```cmd
+  dumpbin /EXPORTS Vice64Native.asi
+  ```
+  Must export `Vice64DepthV1`, `Vice64SceneV2`, `vise_plugin_init`, and `vise_plugin_shutdown`.
 
-#### Lancer la validation D3D12 hors-ligne (sur les 4 formats depth buffer)
+### Run the Offline D3D12 & Physics Test Suite
+Place your own legal `baserom.us.z64` and `sm64.dll` in `.\Vice64\` (gitignored), then run all 4 GTA VI depth buffer format tests:
+
 ```powershell
 foreach ($df in 20, 40, 45, 55) {
     .\test-native.exe .\Vice64 $df
     if ($LASTEXITCODE -ne 0) { throw "Failed df=$df" }
 }
 ```
+This validates SM64 physics, swimming, 15-part rig, steering/weapon IK, 3D N64 weapons & bags, 1996 Peach MIO0 extraction, 1,528-tri Duo rendering, shuffle-bag audio, Peach voice muting, motion-vector reprojection, D3D12 G-buffer + depth + shadow + standalone hook rendering, and the Duo microbenchmark — **all without needing to launch GTA VI**.
 
-#### Générer le package release distributable (sans ROM)
+### Build a Distributable Release ZIP (ROM-Free)
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\installer\build-release.ps1
 ```
-Assemble `outputs\Vice64-Release\Vice64-0.9.0-VODKA\` + `Vice64-0.9.0-VODKA.zip` + `SHA256SUMS.txt` (avec garde-fou automatique interdisant toute présence de `.z64`/`.v64`/`.n64`).
+Generates `release\Vice64-0.9.0-VODKA\`, `release\Vice64-0.9.0-VODKA.zip`, and `release\SHA256SUMS.txt` (with a hard safety abort if any `.z64`/`.v64`/`.n64` file is ever detected).
 
 ---
 
-### Règles de contribution & ABI GTA VI 1.0.2.1
+## How to Contribute & Open a Pull Request
 
-Si tu contribues à Vice64, garde ces invariants essentiels en tête :
+Pull requests are very welcome! Whether you want to fix an edge case, add customizable keybindings, extract more N64 models from the ROM, or improve physics/camera polish, here is the workflow:
 
-1. **Ne jamais deviner l'ABI d'une native GTA VI 1.0.2.1** : toujours vérifier via `vise_game.hpp` ou désassembler la native dans `game_scarlett_master.exe` avant de l'appeler (ex. les handles `NativeHandle` font **16 octets**, `TASK::CLEAR_PED_TASKS_IMMEDIATELY` prend **4 cellules**, `PLAYER::GET_PLAYER_GROUP` ne renvoie **pas** un `CPedGroup` → utiliser `PED::GET_PED_GROUP_INDEX`).
-2. **Respecter les pièges connus du moteur RAGE9** :
-   - Ne jamais appeler `CAMERA::_TRIGGER_CINEMATIC_CAM_EXIT` (toggle la caméra cinématique ON).
-   - Ne jamais appeler `TASK::TASK_CLIMB_LADDER` sur terre (téléporte le ped vers l'échelle lointaine du bloc).
-   - Ne pas appeler `AUDIO::STOP_CURRENT_PLAYING_SPEECH` par défaut (détruit l'affichage des sous-titres GTA VI).
-   - Ne pas réactiver `depth=on` par défaut (le Z-prepass séparé crée des silhouettes noires sous l'éclairage intérieur DXR ; `depth=off` + G-buffer atomique est sans artefact).
-3. **Maintenir l'isolation des couches** : `src/render/` ne doit jamais inclure les headers VISE, et `src/rig/` / `src/audio/` ne doivent inclure ni D3D12 ni VISE.
-4. **Tests obligatoires avant PR** : `native-build.cmd` sans warning + `test-native.exe` à `EXIT=0` sur `df ∈ {20, 40, 45, 55}` + zéro fichier ROM ou binaire compilé dans le diff Git.
+1. **Fork** the repository and create a feature branch (`git checkout -b feat/my-improvement`).
+2. Keep changes scoped and respect the strict **layer boundaries**:
+   - `src/core/`, `src/audio/`, `src/rig/`, `src/sim/` must never include D3D12 or VISE headers.
+   - `src/render/` must never include VISE headers (keeps `test-native.exe` 100% offline-testable).
+3. **Compile cleanly** with `native-build.cmd` (zero warnings under `/W4` on touched files).
+4. **Run all 4 offline D3D12 test passes** (`test-native.exe .\Vice64 <20|40|45|55>` → `EXIT=0`) and add assertions in `test-native.cpp` for any new rendering, rig, or simulation logic.
+5. **Double-check `git status`** before pushing — never commit compiled binaries (`.asi`, `.dll`, `.exe`), logs, personal paths, or any Nintendo ROM files.
+6. **Open a Pull Request** describing what changed, why, and how you tested it (both offline `test-native.exe` and in-game on VODKA 0.7.7+ if applicable).
+
+### Great Ideas for Contributions
+- Configurable keyboard bindings in `tune.cfg` (full QWERTY / AZERTY / custom remapping).
+- Additional N64 characters or hats extracted at runtime from the US SM64 ROM (e.g., Wing Cap, Metal Cap, Vanish Cap shaders in the G-buffer!).
+- Extra N64-styled melee/heavy weapon meshes or custom vehicle horn SFX.
+- Dynamic camera framing during Bowser-Spin throws and smoother transition blending.
 
 ---
 
-## Mention légale & Licences
+## GTA VI `1.0.2.1` Native ABI & RAGE9 Safety Rules
 
-- **Aucune ROM Nintendo ni aucun asset propriétaire de Super Mario 64 ou GTA VI n'est inclus dans ce dépôt ou dans les releases.** L'utilisateur doit fournir sa propre copie légale de *Super Mario 64 (USA)*.
-- **`libsm64`** : licence **CC0 1.0 Universal** (voir [`licenses/LICENSE-libsm64.md`](licenses/LICENSE-libsm64.md)).
-- **VISE Runtime** : licence **MIT** (voir [`licenses/LICENSE-VISE-MIT.txt`](licenses/LICENSE-VISE-MIT.txt)).
-- **VODKA** est utilisé tel quel, sans aucun patch binaire.
+If you touch `src/game/`, keep these binary-verified `1.0.2.1` invariants in mind:
+
+1. **Never guess a GTA VI `1.0.2.1` native ABI**: always verify via `vise_game.hpp` or disassemble the target native before calling it:
+   - `NativeHandle` is **16 bytes**; `TASK::CLEAR_PED_TASKS_IMMEDIATELY` takes **4 stack cells**.
+   - `PLAYER::GET_PLAYER_GROUP` does **not** return a `CPedGroup` handle — use `PED::GET_PED_GROUP_INDEX`.
+2. **Known RAGE9 / `1.0.2.1` crash & lock traps**:
+   - **Door mutex deadlock**: `OBJECT::_GET_DOOR_FROM_ENTITY` acquires global mutex `0x14AAD44E0` and null-dereferences non-door `CObject`s; VISE SEH skips unlocking the mutex, stalling the main thread into a watchdog crash. **Always guard it with `OBJECT::_IS_PROP_A_DOOR` first.**
+   - **Door script pinning**: never call `OBJECT::_SET_DOOR_OPEN_RATIO(..., 0.0f)` to close/swing doors (it sets `[door+0x100] = 2`, locking buildings shut). Use `OBJECT::_START_DOOR_SWING_AWAY_FROM_POSITION(doorH, 1.0f, false, pos)`.
+   - **Never call `CAMERA::_TRIGGER_CINEMATIC_CAM_EXIT`** (it toggles cinematic camera ON).
+   - **Never call `TASK::TASK_CLIMB_LADDER` on land** (teleports the ped to the nearest block ladder).
+   - **Do not call `AUDIO::STOP_CURRENT_PLAYING_SPEECH` by default** (destroys GTA VI subtitles).
+   - **Keep `depth=off` by default** (a separate Z-prepass causes dark silhouettes under DXR indoor lighting; atomic G-buffer depth writes are flicker-free).
+
+---
+
+## Legal Notice & Licenses
+
+- **No Nintendo ROM or copyrighted Super Mario 64 / GTA VI game assets are included in this repository or in any release.** Users must provide their own legally obtained copy of *Super Mario 64 (USA)*.
+- **`libsm64`**: **CC0 1.0 Universal** — see [`licenses/LICENSE-libsm64.md`](licenses/LICENSE-libsm64.md).
+- **VISE Runtime**: **MIT License** — see [`licenses/LICENSE-VISE-MIT.txt`](licenses/LICENSE-VISE-MIT.txt).
+- **VODKA** is used completely stock with zero binary patches.

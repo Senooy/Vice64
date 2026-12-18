@@ -1,11 +1,38 @@
 @echo off
-setlocal
-call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat" >nul
+setlocal EnableExtensions
+
+rem Auto-discover Visual Studio 2022 (BuildTools / Community / Professional / Enterprise)
+set "VCVARS="
+if exist "%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" (
+    for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do (
+        if exist "%%i\VC\Auxiliary\Build\vcvars64.bat" set "VCVARS=%%i\VC\Auxiliary\Build\vcvars64.bat"
+    )
+)
+if not defined VCVARS (
+    for %%p in (
+        "%ProgramFiles(x86)%\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
+        "%ProgramFiles%\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"
+        "%ProgramFiles%\Microsoft Visual Studio\2022\Professional\VC\Auxiliary\Build\vcvars64.bat"
+        "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+        "%ProgramFiles%\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
+    ) do (
+        if not defined VCVARS if exist %%~p set "VCVARS=%%~p"
+    )
+)
+if not defined VCVARS (
+    echo [ERROR] Could not locate Visual Studio 2022 vcvars64.bat. Install MSVC x64 Build Tools.
+    exit /b 1
+)
+call "%VCVARS%" >nul
 if errorlevel 1 exit /b 1
+
+rem Optional dependency path overrides (defaults match standard sibling layout)
+if not defined VISE_SDK_INC set "VISE_SDK_INC=..\sdk\include"
+if not defined SM64_SRC set "SM64_SRC=..\sm64\src"
 
 if not exist build\obj mkdir build\obj
 
-set "COPTS=/nologo /c /MP /std:c++20 /utf-8 /EHsc /O2 /MT /arch:AVX2 /GL /Isrc /I..\sdk\include /I..\sm64\src /Fobuild\obj\"
+set "COPTS=/nologo /c /MP /std:c++20 /utf-8 /EHsc /O2 /MT /arch:AVX2 /GL /Isrc /I"%VISE_SDK_INC%" /I"%SM64_SRC%" /Fobuild\obj\"
 set "LIBS=/nologo /LTCG /delayload:sm64.dll sm64.lib delayimp.lib user32.lib winmm.lib d3d12.lib d3dcompiler.lib bcrypt.lib dxgi.lib"
 
 set "CORE_SRCS=src\core\config.cpp src\core\input.cpp src\core\log.cpp"
