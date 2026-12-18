@@ -61,15 +61,33 @@ void updateSunFromClock(G::World& world, float& sunDirX, float& sunDirY, float& 
 }
 
 bool DoorTracker::isAnyDoorEntity(const Inv& inv, H hitEnt) const {
-    if (!hitEnt.valid() || !inv.call<bool>(N::ENTITY::IS_ENTITY_AN_OBJECT, hitEnt)) return false;
-    return inv.call<uint64_t>(N::OBJECT::_GET_DOOR_FROM_ENTITY, hitEnt) != 0ull;
+    // 100% null-safe ECS CDoor component check (never calls _GET_DOOR_FROM_ENTITY on non-doors!)
+    return hitEnt.valid() &&
+           inv.call<bool>(N::ENTITY::IS_ENTITY_AN_OBJECT, hitEnt) &&
+           inv.call<bool>(N::OBJECT::_IS_PROP_A_DOOR, hitEnt);
+}
+
+DoorState DoorTracker::classifyDoor(const Inv& inv, H hitEnt, uint64_t& outDoorH) const {
+    outDoorH = 0ull;
+    // CRITICAL: GTA VI 1.0.2.1 OBJECT::_GET_DOOR_FROM_ENTITY crashes (null-deref at +0x22)
+    // and leaks global native mutex 0x14AAD44E0 if called on non-door dynamic CObjects,
+    // and pollutes DoorSystem with non-door map props. ALWAYS guard with _IS_PROP_A_DOOR first!
+    if (!isAnyDoorEntity(inv, hitEnt)) return DoorState::NotDoor;
+    const uint64_t doorH = inv.call<uint64_t>(N::OBJECT::_GET_DOOR_FROM_ENTITY, hitEnt);
+    outDoorH = doorH;
+    if (doorH == 0ull) return DoorState::Locked;
+    if (inv.call<bool>(N::OBJECT::_IS_BREACHABLE_DOOR, doorH) ||
+        inv.call<bool>(N::OBJECT::_IS_STUCK_DOOR, doorH) ||
+        inv.call<bool>(N::OBJECT::_IS_BARRED_DOOR, doorH)) {
+        return DoorState::Breachable;
+    }
+    if (inv.call<bool>(N::OBJECT::_IS_LOCKED_DOOR, doorH)) return DoorState::Locked;
+    return DoorState::Unlocked;
 }
 
 bool DoorTracker::tryPushUnlockedDoor(const Inv& inv, H hitEnt, V hitPos, V foot, bool allowOpen, ULONGLONG now) {
-    if (!hitEnt.valid() || !inv.call<bool>(N::ENTITY::IS_ENTITY_AN_OBJECT, hitEnt)) return false;
-    uint64_t doorH = inv.call<uint64_t>(N::OBJECT::_GET_DOOR_FROM_ENTITY, hitEnt);
-    if (doorH == 0ull) return false;
-    if (inv.call<bool>(N::OBJECT::_IS_LOCKED_DOOR, doorH)) return false;
+    uint64_t doorH = 0ull;
+    if (classifyDoor(inv, hitEnt, doorH) != DoorState::Unlocked || doorH == 0ull) return false;
     if (allowOpen) {
         int slot = -1;
         int oldest = 0;

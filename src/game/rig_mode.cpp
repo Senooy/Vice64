@@ -28,12 +28,18 @@ void RigModeState::reset() {
     wallPushStartMs = 0;
     ladderProbeUntilMs = 0;
     ladderCooldownUntilMs = 0;
+    doorBreachUntilMs = 0;
+    doorCooldownUntilMs = 0;
+    doorPushStartMs = 0;
     climbGuardUntilMs = 0;
     preClimbPos = {};
     interactSawGameTask = false;
     hasLadderWall = false;
+    hasDoorBreachWall = false;
     wasClimbingLadder = false;
+    wasOpeningDoor = false;
     ladderWallNorm = {0, 1, 0};
+    doorWallNorm = {0, 1, 0};
     prevL1Down = false;
     l1PressMs = 0;
     l1ForceUnarmedUntilMs = 0;
@@ -199,44 +205,114 @@ RigTriggerResult RigModeState::evaluateRigTriggers(
         v64::logf("ladder/climb OFF z=%.2f", actual.z);
     }
 
+    r.openingDoor = inv.call<bool>(N::PED::IS_PED_OPENING_DOOR, h);
+    if (r.openingDoor) {
+        if (!wasOpeningDoor) v64::logf("door breach/open ON z=%.2f", actual.z);
+        wasOpeningDoor = true;
+        interactHoldUntilMs = std::max(interactHoldUntilMs, now + 800);
+        doorBreachUntilMs = std::max(doorBreachUntilMs, now + 800);
+    } else if (wasOpeningDoor) {
+        wasOpeningDoor = false;
+        doorCooldownUntilMs = now + 900;
+        v64::logf("door breach/open OFF z=%.2f", actual.z);
+    }
+
     doors.releasePassedDoors(inv, foot, now);
 
-    // Dedicated ladder/wall detector (skips both raycasts when idle: stickMag <= 0.18f && !rawInteract!)
+    // Dedicated door-breach & ladder/wall detector (skips raycasts when idle!)
     {
         const float cy = cosf(frame.rot.z), sy = sinf(frame.rot.z);
         const V camR = {cy, sy, 0}, camF = {-sy, cy, 0};
         const V stickW = camR * input.x - camF * input.y;
         const float stickMag = stickW.len();
+        const bool doorKickBtn = focus && (input.b != 0 || input.crouchBtn != 0 || input.r2Btn != 0);
 
-        if (!pedRigUnlocked && !onFoot.inCover && r.unarmed && !input.a && !input.b &&
+        if (!pedRigUnlocked && !onFoot.inCover && r.unarmed && !input.a &&
             now >= veh.vehExitCooldownUntil &&
             (onFoot.wasSwimming || (sim.mario.action & sim::ACT_FLAG_AIR) == 0)) {
-            if (stickMag > 0.18f || rawInteract) {
+            if (stickMag > 0.18f || rawInteract || doorKickBtn) {
                 const V probeDir = (stickMag > 0.35f)
                                        ? (stickW * (1.0f / stickMag))
                                        : V{sinf(sim.mario.faceAngle), -cosf(sim.mario.faceAngle), 0.0f};
                 const float zHi = onFoot.wasSwimming ? (frame.waterZ + 0.95f) : (foot.z + 1.35f);
                 const float zLo = onFoot.wasSwimming ? (frame.waterZ + 0.42f) : (foot.z + 0.82f);
                 auto rLo = world.raycast(w(V{foot.x, foot.y, zLo}),
-                                         w(V{foot.x, foot.y, zLo} + probeDir * 1.35f), FLOOR_MASK, h, 4);
+                                         w(V{foot.x, foot.y, zLo} + probeDir * 1.45f), FLOOR_MASK, h, 4);
                 auto rHi = world.raycast(w(V{foot.x, foot.y, zHi}),
-                                         w(V{foot.x, foot.y, zHi} + probeDir * 1.35f), FLOOR_MASK, h, 4);
-                // Proactive SM64 door opening: swing unlocked doors open, AND never trigger ladder probes on ANY door!
+                                         w(V{foot.x, foot.y, zHi} + probeDir * 1.45f), FLOOR_MASK, h, 4);
+
+                // Classify any door hit safely via _IS_PROP_A_DOOR:
+                // - Unlocked normal door -> swing open smoothly in SM64 mode
+                // - Breachable / Stuck / Barred / Locked door -> hand off cleanly to native GTA VI Rig so player can breach/kick it!
                 bool hitDoorAhead = false;
-                if (rLo && rLo->hit &&
-                    (doors.tryPushUnlockedDoor(inv, rLo->entity, v(rLo->coords), foot, stickMag > 0.18f, now) ||
-                     doors.isAnyDoorEntity(inv, rLo->entity))) {
+                DoorState specialDoor = DoorState::NotDoor;
+                V specialDoorNorm{};
+                uint64_t specialDoorH = 0ull;
+
+                auto inspectDoorHit = [&](const auto& ray, float probeZ) {
+                    if (!(ray && ray->hit)) return;
+                    uint64_t dh = 0ull;
+                    const DoorState ds = doors.classifyDoor(inv, ray->entity, dh);
+                    if (ds == DoorState::NotDoor) return;
                     hitDoorAhead = true;
+                    if (ds == DoorState::Unlocked) {
+                        doors.tryPushUnlockedDoor(inv, ray->entity, v(ray->coords), foot, stickMag > 0.18f, now);
+                        return;
+                    }
+                    const float dist = (v(ray->coords) - V{foot.x, foot.y, probeZ}).len();
+                    if (dist < 1.40f && v(ray->normal).ok() && fabsf(ray->normal.z) < 0.55f) {
+                        V nh = {ray->normal.x, ray->normal.y, 0.0f};
+                        const float nl = nh.len();
+                        if (nl > 0.3f) {
+                            nh = nh * (1.0f / nl);
+                            if (probeDir.dot(nh * -1.0f) > 0.35f) {
+                                if (specialDoor == DoorState::NotDoor || ds == DoorState::Breachable) {
+                                    specialDoor = ds;
+                                    specialDoorNorm = nh;
+                                    specialDoorH = dh;
+                                }
+                            }
+                        }
+                    }
+                };
+                inspectDoorHit(rLo, zLo);
+                inspectDoorHit(rHi, zHi);
+
+                if (specialDoor != DoorState::NotDoor && !onFoot.wasSwimming) {
+                    wallPushStartMs = 0;
+                    const bool wantImmediateBreach =
+                        (specialDoor == DoorState::Breachable && (stickMag > 0.18f || rawInteract || doorKickBtn)) ||
+                        (specialDoor == DoorState::Locked && (rawInteract || doorKickBtn));
+                    if (wantImmediateBreach) {
+                        hasDoorBreachWall = true;
+                        doorWallNorm = specialDoorNorm;
+                        doorBreachUntilMs = std::max(doorBreachUntilMs, now + 2400);
+                        doorPushStartMs = 0;
+                        v64::logf("door breach rig handoff (%s door=0x%llx kick=%d int=%d)",
+                                  specialDoor == DoorState::Breachable ? "breachable" : "locked",
+                                  (unsigned long long)specialDoorH, (int)doorKickBtn, (int)rawInteract);
+                    } else if (specialDoor == DoorState::Locked && stickMag > 0.50f && now >= doorCooldownUntilMs) {
+                        if (doorPushStartMs == 0) doorPushStartMs = now;
+                        if (now >= doorPushStartMs + 250) {
+                            hasDoorBreachWall = true;
+                            doorWallNorm = specialDoorNorm;
+                            doorBreachUntilMs = std::max(doorBreachUntilMs, now + 2000);
+                            doorPushStartMs = 0;
+                            v64::logf("door breach rig handoff (locked push door=0x%llx)",
+                                      (unsigned long long)specialDoorH);
+                        }
+                    } else {
+                        doorPushStartMs = 0;
+                    }
+                } else {
+                    doorPushStartMs = 0;
                 }
-                if (rHi && rHi->hit &&
-                    (doors.tryPushUnlockedDoor(inv, rHi->entity, v(rHi->coords), foot, stickMag > 0.18f, now) ||
-                     doors.isAnyDoorEntity(inv, rHi->entity))) {
-                    hitDoorAhead = true;
-                }
-                auto hit = (!hitDoorAhead && rLo && rLo->hit && fabsf(rLo->normal.z) < 0.55f &&
+
+                // Ladder/wall detection ONLY on non-doors (and never while punching/kicking!)
+                auto hit = (!hitDoorAhead && !input.b && rLo && rLo->hit && fabsf(rLo->normal.z) < 0.55f &&
                             (v(rLo->coords) - V{foot.x, foot.y, zLo}).len() < 1.15f)
                                ? rLo
-                               : ((!hitDoorAhead && rHi && rHi->hit && fabsf(rHi->normal.z) < 0.55f &&
+                               : ((!hitDoorAhead && !input.b && rHi && rHi->hit && fabsf(rHi->normal.z) < 0.55f &&
                                    (v(rHi->coords) - V{foot.x, foot.y, zHi}).len() < 1.15f)
                                       ? rHi
                                       : decltype(rLo){});
@@ -273,12 +349,23 @@ RigTriggerResult RigModeState::evaluateRigTriggers(
                 }
             } else {
                 wallPushStartMs = 0;
+                doorPushStartMs = 0;
             }
         } else {
             wallPushStartMs = 0;
+            doorPushStartMs = 0;
             if (pedRigUnlocked && hasLadderWall && !r.climbingNow && !rawInteract &&
                 stickMag > 0.35f && stickW.dot(ladderWallNorm) > 0.35f) {
                 ladderProbeUntilMs = 0;
+            }
+            if (pedRigUnlocked && hasDoorBreachWall) {
+                if (!r.openingDoor && !rawInteract && !doorKickBtn &&
+                    stickMag > 0.35f && stickW.dot(doorWallNorm) > 0.35f) {
+                    doorBreachUntilMs = 0;
+                } else if (doorKickBtn || rawInteract ||
+                           (stickMag > 0.35f && stickW.dot(doorWallNorm * -1.0f) > 0.45f)) {
+                    doorBreachUntilMs = std::max(doorBreachUntilMs, now + 1600);
+                }
             }
         }
     }
@@ -288,11 +375,17 @@ RigTriggerResult RigModeState::evaluateRigTriggers(
         hasLadderWall = false;
         ladderCooldownUntilMs = now + 2000;
     }
+    const bool doorBreachActive = (now < doorBreachUntilMs);
+    if (pedRigUnlocked && hasDoorBreachWall && !doorBreachActive && !r.openingDoor) {
+        hasDoorBreachWall = false;
+        doorCooldownUntilMs = now + 2000;
+    }
 
-    r.gameInteracting = enteringVeh.valid() || itemIntTask || playerWeps.holdingToolProp || r.climbingNow ||
+    r.gameInteracting = enteringVeh.valid() || itemIntTask || playerWeps.holdingToolProp ||
+                        r.climbingNow || r.openingDoor ||
                         inv.call<H>(N::PED::_GET_ENTITY_PED_IS_INTERACTING_WITH, h).valid() ||
                         r.minigameActive;
-    if (r.gameInteracting && !r.climbingNow) interactSawGameTask = true;
+    if (r.gameInteracting && !r.climbingNow && !r.openingDoor) interactSawGameTask = true;
     if (r.armed) interactSawGameTask = false;
     if (r.minigameActive) interactHoldUntilMs = std::max(interactHoldUntilMs, now + 1500);
     else if (rawInteract) interactHoldUntilMs = std::max(interactHoldUntilMs, now + 2400);
@@ -304,13 +397,14 @@ RigTriggerResult RigModeState::evaluateRigTriggers(
         if (hSpd > 0.25f) interactSawGameTask = false;
     }
 
+    // Do NOT cancel doorBreachUntilMs on Cross/A (input.a is GTA VI Sprint for shoulder-barging doors!)
     if (!interactSawGameTask && !r.gameInteracting && !rawInteract && !r.minigameActive &&
-        !r.climbingNow && frame.fov >= 36.0f && input.a != 0) {
+        !r.climbingNow && !doorBreachActive && frame.fov >= 36.0f && input.a != 0) {
         interactHoldUntilMs = 0;
         ladderProbeUntilMs = 0;
     }
 
-    r.interactMode = rawInteract || r.gameInteracting || ladderProbeActive ||
+    r.interactMode = rawInteract || r.gameInteracting || ladderProbeActive || doorBreachActive ||
                      now < interactHoldUntilMs || (pedRigUnlocked && interactSawGameTask);
 
     if (rigEnabled && !onFoot.wasSwimming) {
@@ -377,9 +471,11 @@ bool RigModeState::tickUnifiedRig(
             V pedStandPos = onFoot.wasSwimming
                                 ? V{foot.x, foot.y, std::min(foot.z + 0.65f, frame.waterZ - 0.12f)}
                                 : V{foot.x, foot.y, foot.z + baseOffset};
-            float wantHeading = hasLadderWall
-                                    ? atan2f(ladderWallNorm.x, -ladderWallNorm.y)
-                                    : (onFoot.wasSwimming ? (sim.mario.faceAngle + kPi) : frame.rot.z);
+            float wantHeading = hasDoorBreachWall
+                                    ? atan2f(doorWallNorm.x, -doorWallNorm.y)
+                                    : (hasLadderWall
+                                           ? atan2f(ladderWallNorm.x, -ladderWallNorm.y)
+                                           : (onFoot.wasSwimming ? (sim.mario.faceAngle + kPi) : frame.rot.z));
             e.set_coords(w(pedStandPos));
             e.set_heading_rad(wantHeading);
             e.set_velocity({0, 0, 0});
@@ -429,6 +525,8 @@ bool RigModeState::tickUnifiedRig(
         onFoot.noGround = 0;
         onFoot.hasProbeCache = false;
         hasLadderWall = false;
+        hasDoorBreachWall = false;
+        doorBreachUntilMs = 0;
         playerVis.hide(inv, h, false, true);
         e.set_has_gravity(true);
         e.set_frozen(true);

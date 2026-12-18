@@ -33,6 +33,7 @@ struct RigTriggerResult {
     bool cinematicMode = false;
     bool minigameActive = false;
     bool climbingNow = false;
+    bool openingDoor = false;
     bool padAim = false;
     bool cineIdleActive = false;
     bool wantTryClimbTask = false;
@@ -61,13 +62,19 @@ struct RigModeState {
     ULONGLONG wallPushStartMs = 0;
     ULONGLONG ladderProbeUntilMs = 0;
     ULONGLONG ladderCooldownUntilMs = 0;
+    ULONGLONG doorBreachUntilMs = 0;
+    ULONGLONG doorCooldownUntilMs = 0;
+    ULONGLONG doorPushStartMs = 0;
     ULONGLONG climbGuardUntilMs = 0;
     V preClimbPos{};
 
     bool interactSawGameTask = false;
     bool hasLadderWall = false;
+    bool hasDoorBreachWall = false;
     bool wasClimbingLadder = false;
+    bool wasOpeningDoor = false;
     V ladderWallNorm{0, 1, 0};
+    V doorWallNorm{0, 1, 0};
 
     bool prevL1Down = false;
     ULONGLONG l1PressMs = 0;

@@ -18,6 +18,13 @@ std::optional<float> queryWaterZ(const Inv& inv, V probePos);
 
 void updateSunFromClock(G::World& world, float& sunDirX, float& sunDirY, float& dayFactor);
 
+enum class DoorState : uint8_t {
+    NotDoor = 0,
+    Unlocked,   // Normal unlocked door: SM64 swings it open smoothly
+    Breachable, // Breachable / stuck / barred door: hand off to native GTA VI Rig so player can breach/kick it
+    Locked,     // Locked door: keep SM64 collision unless player tries to breach/interact with it
+};
+
 struct DoorTracker {
     struct PushedDoor {
         uint64_t door = 0;
@@ -28,6 +35,7 @@ struct DoorTracker {
     PushedDoor doors[4]{};
 
     bool isAnyDoorEntity(const Inv& inv, H hitEnt) const;
+    DoorState classifyDoor(const Inv& inv, H hitEnt, uint64_t& outDoorH) const;
     bool tryPushUnlockedDoor(const Inv& inv, H hitEnt, V hitPos, V foot, bool allowOpen, ULONGLONG now);
     void releasePassedDoors(const Inv& inv, V foot, ULONGLONG now);
     void reset(const Inv& inv);
