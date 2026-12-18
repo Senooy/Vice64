@@ -619,8 +619,8 @@ const char* OnFootState::tickSm64OnFoot(
 
                 const float hSpd = gentleDrop
                                        ? 4.0f
-                                       : (8.0f + 102.0f * (spinNorm * spinNorm * 0.55f + spinNorm * 0.45f));
-                const float vSpd = gentleDrop ? 1.5f : (3.5f + 31.0f * spinNorm);
+                                       : (7.0f + 34.0f * (spinNorm * spinNorm * 0.55f + spinNorm * 0.45f));
+                const float vSpd = gentleDrop ? 1.5f : (3.5f + 11.5f * spinNorm);
                 const V launchVel = launchDir * hSpd + V{0, 0, vSpd};
 
                 if (tgt.valid()) {
