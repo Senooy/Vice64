@@ -119,10 +119,12 @@ rig::WepKind PedWeaponTracker::resolveCarriedKind(const Inv& inv, H h, H ent, in
     return classifyWeapon(inv, wHash, grp, defaultLong);
 }
 
-void PedWeaponTracker::syncAndHide(const Inv& inv, H h, bool trackBags) {
+void PedWeaponTracker::syncAndHide(const Inv& inv, H h, bool trackBags, bool skipHandProps) {
     if (!h.valid()) return;
 
     const bool pedChanged = !G::handles_equal(h, trackedPed);
+    const bool skipChanged = (skipHandProps != prevSkipHandProps);
+    prevSkipHandProps = skipHandProps;
     if (pedChanged) {
         // Hide all 18 RAGE9 weapon attach points ONCE on ped link!
         for (int ap = 0; ap < 18; ++ap) {
@@ -149,7 +151,7 @@ void PedWeaponTracker::syncAndHide(const Inv& inv, H h, bool trackBags) {
     const bool entRChanged = !G::handles_equal(entR, cachedEntR);
     cachedEntR = entR;
 
-    const bool doFullScan = pedChanged || entRChanged || ((scanTick % 5u) == 0u);
+    const bool doFullScan = pedChanged || entRChanged || skipChanged || ((scanTick % 5u) == 0u);
     ++scanTick;
 
     if (!doFullScan) {
@@ -196,6 +198,12 @@ void PedWeaponTracker::syncAndHide(const Inv& inv, H h, bool trackBags) {
         }
         auto addBagCandidate = [&](H obj) {
             if (!obj.valid() || bagFound >= 4 || G::handles_equal(obj, h) || isKnownWep(obj)) return;
+            // Never hide or replace hand-held props (e.g. smartphone) while the mobile phone is active!
+            if (skipHandProps &&
+                ((rawRHand.valid() && G::handles_equal(obj, rawRHand)) ||
+                 (rawLHand.valid() && G::handles_equal(obj, rawLHand)))) {
+                return;
+            }
             for (int i = 0; i < bagFound; ++i) {
                 if (G::handles_equal(bagEnts[i], obj)) return;
             }
@@ -220,12 +228,12 @@ void PedWeaponTracker::syncAndHide(const Inv& inv, H h, bool trackBags) {
                 }
             }
         }
-        if (bagFound == 0) {
+        if (bagFound == 0 && !skipHandProps) {
             H firstCarry = inv.call<H>(N::PED::_GET_FIRST_ENTITY_PED_IS_CARRYING, h);
             addBagCandidate(firstCarry);
         }
         bool inItemIntNow = inv.call<bool>(N::ENTITY::_IS_ENTITY_IN_ITEM_INTERACTION, h);
-        if (!inItemIntNow) {
+        if (!inItemIntNow && !skipHandProps) {
             if (rawLHand.valid() && inv.call<bool>(N::TASK::GET_IS_CARRIABLE_ENTITY, rawLHand)) {
                 addBagCandidate(rawLHand);
             }
@@ -385,6 +393,7 @@ void PedWeaponTracker::reset() {
     carried = {};
     lastCarriedSig = 0xFFFFFFFFu;
     holdingToolProp = false;
+    prevSkipHandProps = false;
     rrAttachSlot = 0;
     scanTick = 0;
 }

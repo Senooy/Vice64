@@ -50,4 +50,25 @@ bool queryGtaPoseForPed(const Inv& inv, H h, V pedCoords, PedPoseCache& cache,
 bool queryPedCrouchHeights(const Inv& inv, H h, V pedCoords, PedPoseCache& cache,
                            float& outHeadZ, float& outPelvisZ);
 
+// Binary-verified GTA VI 1.0.2.1 phone & first-person camera detection:
+// - MOBILE::_IS_PED_MOBILE_PHONE_ACTIVE(H) -> bool
+// - PED::IS_PED_RUNNING_MOBILE_PHONE_TASK(H, bool) -> bool
+// - MOBILE::_GET_MOBILE_PHONE_STATE_FOR_PED(H) -> int32_t (-1/0 = inactive, >0 = active)
+inline bool queryPhoneActive(const Inv& inv, H h) {
+    if (!h.valid()) return false;
+    return inv.call<bool>(N::MOBILE::_IS_PED_MOBILE_PHONE_ACTIVE, h) ||
+           inv.call<bool>(N::PED::IS_PED_RUNNING_MOBILE_PHONE_TASK, h, false) ||
+           (inv.call<int32_t>(N::MOBILE::_GET_MOBILE_PHONE_STATE_FOR_PED, h) > 0);
+}
+
+// True in genuine first-person camera mode OR when a close-up/phone camera sits inside Mario's head.
+inline bool queryFirstPersonActive(const Inv& inv, V camEye, V pedCoords) {
+    if (inv.call<bool>(N::CAMERA::_IS_IN_FULL_FIRST_PERSON_MODE) ||
+        inv.call<bool>(N::CAMERA::IS_FIRST_PERSON_CAMERA_ACTIVE, true, true, true)) {
+        return true;
+    }
+    const V approxHead = pedCoords + V{0.0f, 0.0f, 0.62f};
+    return camEye.ok() && pedCoords.ok() && (camEye - approxHead).len() < 0.58f;
+}
+
 } // namespace v64::game

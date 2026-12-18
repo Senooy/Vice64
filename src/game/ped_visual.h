@@ -44,6 +44,7 @@ struct PedWeaponTracker {
     rig::CarriedWeapons carried{};
     uint32_t lastCarriedSig = 0xFFFFFFFFu;
     bool holdingToolProp = false;
+    bool prevSkipHandProps = false;
 
     int rrAttachSlot = 0;
     uint32_t scanTick = 0;
@@ -57,7 +58,8 @@ struct PedWeaponTracker {
     rig::WepKind resolveCarriedKind(const Inv& inv, H h, H ent, int attachPoint, bool defaultLong);
 
     // Sync & hide weapon/bag entities on `h`. Set `trackBags = true` for player, `false` for partner.
-    void syncAndHide(const Inv& inv, H h, bool trackBags);
+    // Set `skipHandProps = true` while holding the smartphone so it is NEVER hidden or turned into a duffel bag!
+    void syncAndHide(const Inv& inv, H h, bool trackBags, bool skipHandProps = false);
 
     // Query partner's active right-hand weapon using cached weapon classification.
     void queryActiveWeapon(const Inv& inv, H h, rig::WepKind& outKind, bool& outHasWep);

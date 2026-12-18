@@ -38,6 +38,8 @@ void RigModeState::reset() {
     hasDoorBreachWall = false;
     wasClimbingLadder = false;
     wasOpeningDoor = false;
+    wasHidingForPhone = false;
+    phoneHideUntilMs = 0;
     ladderWallNorm = {0, 1, 0};
     doorWallNorm = {0, 1, 0};
     prevL1Down = false;
@@ -199,7 +201,11 @@ RigTriggerResult RigModeState::evaluateRigTriggers(
                              inv.call<bool>(N::TASK::_IS_PED_RUNNING_ITEM_USE_TASK, h, false) ||
                              inv.call<bool>(N::TASK::_IS_WORLD_ITEM_INTERACTION_ACTIVE, h) ||
                              (inv.call<int32_t>(N::TASK::GET_ITEM_INTERACTION_STATE, h) != 0);
-    const bool phoneOrMiniProg = inv.call<bool>(N::PED::IS_PED_RUNNING_MOBILE_PHONE_TASK, h, false) ||
+    r.phoneActive = queryPhoneActive(inv, h);
+    r.firstPerson = queryFirstPersonActive(inv, frame.eye, actual);
+    if (r.phoneActive) phoneHideUntilMs = std::max(phoneHideUntilMs, now + 220);
+    r.hidePlayerModel = r.phoneActive || r.firstPerson || (now < phoneHideUntilMs);
+    const bool phoneOrMiniProg = r.phoneActive ||
                                  (inv.call<float>(N::PLAYER::_GET_MINIGAME_INTERACTION_PROGRESS, 0) > 0.001f);
 
     // Pre-query IS_CINEMATIC_IDLE_CAM_RENDERING once so CenteredCamera::update never duplicates it!
@@ -471,7 +477,7 @@ RigTriggerResult RigModeState::evaluateRigTriggers(
 
     r.cinematicMode = !gameCamLive || r.minigameActive || isCutscene;
     r.wantUnifiedRig = rigEnabled && (r.wantFullRig || r.armed || r.l2NpcMode || r.interactMode ||
-                                      inGtaCrouch || inGtaCover || r.cinematicMode);
+                                      inGtaCrouch || inGtaCover || r.cinematicMode || r.hidePlayerModel);
     return r;
 }
 
@@ -601,18 +607,26 @@ bool RigModeState::tickUnifiedRig(
     frame.run = serial;
     sim.ensureInstance(frame, actual);
     playerVis.hide(inv, h, trig.l2NpcMode && !trig.armed);
-    playerWeps.syncAndHide(inv, h, /*trackBags=*/true);
+    const bool skipHandProps = trig.phoneActive || (now < phoneHideUntilMs);
+    playerWeps.syncAndHide(inv, h, /*trackBags=*/true, skipHandProps);
 
-    if (((trig.l2NpcMode && !trig.armed) || trig.cinematicMode || trig.minigameActive) && cam.active()) {
+    if (trig.hidePlayerModel != wasHidingForPhone) {
+        wasHidingForPhone = trig.hidePlayerModel;
+        v64::logf("phone/FP hide player model %s (phone=%d fp=%d)",
+                  trig.hidePlayerModel ? "ON" : "OFF", (int)trig.phoneActive, (int)trig.firstPerson);
+    }
+
+    if (((trig.l2NpcMode && !trig.armed) || trig.cinematicMode || trig.minigameActive || trig.hidePlayerModel) &&
+        cam.active()) {
         cam.end(inv, false, 0);
     }
 
     const bool shootingNow = trig.armed && inv.call<bool>(N::PED::IS_PED_SHOOTING, h);
-    if (!usePeach && !isCutscene && shootingNow && now > lastShootVoiceMs + 12000) {
+    if (!usePeach && !isCutscene && !trig.phoneActive && shootingNow && now > lastShootVoiceMs + 12000) {
         sim.audio.playCombatVoice((uint32_t)now);
         lastShootVoiceMs = now;
     }
-    if (!usePeach && !isCutscene) {
+    if (!usePeach && !isCutscene && !trig.phoneActive) {
         voice.update(inv, h, sim.audio, sim.hasPrevPose, now, false);
     }
 
@@ -625,6 +639,36 @@ bool RigModeState::tickUnifiedRig(
     bool hasPose = false;
 
     // Armed mode fast path: 2-bone queryPedCrouchHeights saves 16 natives/tick!
+    if (trig.hidePlayerModel) {
+        // Smartphone / first-person view: hide the player's own N64 mesh so Mario's head/nose/gloves
+        // never occlude the phone screen, while keeping the Duo partner (Peach/Mario) visible!
+        armedAnim.reset();
+        armedAnimLogged = false;
+        {
+            std::lock_guard lock(sim.lock);
+            sim.origin = sim.pos = foot;
+            sim.hasPrevPose = false;
+            sim.geo.numTrianglesUsed = 0;
+            frame.triangles = 0;
+            partner.appendPartnerMesh(inv, sim, frame, h, actual, vehUsing,
+                                      isMaleNow, usePeach, false, now);
+        }
+        if (frame.seq % 30 == 0) updateSunFromClock(world, sunDirX, sunDirY, dayFactor);
+        if (sim.geo.numTrianglesUsed > 0) {
+            render::PoseOverride64 hideSh{};
+            hideSh.hideShadow = true;
+            if (!renderer.publish(sim, frame, zn, zf, 1.0f, sunDirX, sunDirY, dayFactor,
+                                  &hideSh, UINT_MAX, partner.curPartnerStartVert, partner.curPartnerVertCount)) {
+                outPublishFailed = true;
+                return true;
+            }
+        } else {
+            renderer.ready.store(false, std::memory_order_release);
+        }
+        if (cam.active()) cam.end(inv, false, 0);
+        return true;
+    }
+
     if (trig.armed && (sim.marioRig.ready || usePeach)) {
         float headZ = 0.0f, pelvisZ = 0.0f;
         if (queryPedCrouchHeights(inv, h, actual, poseCache, headZ, pelvisZ)) {
@@ -653,6 +697,36 @@ bool RigModeState::tickUnifiedRig(
 
     const bool aimingNow = trig.armed && (trig.padAim || input.l2Btn != 0);
     const float wepObjScale = cfg.wepObjScale.load(std::memory_order_relaxed);
+
+    if (trig.hidePlayerModel) {
+        // Smartphone / first-person view: hide the player's own N64 mesh so Mario's head/nose/gloves
+        // never occlude the phone screen, while keeping the Duo partner (Peach/Mario) visible!
+        armedAnim.reset();
+        armedAnimLogged = false;
+        {
+            std::lock_guard lock(sim.lock);
+            sim.origin = sim.pos = foot;
+            sim.hasPrevPose = false;
+            sim.geo.numTrianglesUsed = 0;
+            frame.triangles = 0;
+            partner.appendPartnerMesh(inv, sim, frame, h, actual, vehUsing,
+                                      isMaleNow, usePeach, false, now);
+        }
+        if (frame.seq % 30 == 0) updateSunFromClock(world, sunDirX, sunDirY, dayFactor);
+        if (sim.geo.numTrianglesUsed > 0) {
+            render::PoseOverride64 hideSh{};
+            hideSh.hideShadow = true;
+            if (!renderer.publish(sim, frame, zn, zf, 1.0f, sunDirX, sunDirY, dayFactor,
+                                  &hideSh, UINT_MAX, partner.curPartnerStartVert, partner.curPartnerVertCount)) {
+                outPublishFailed = true;
+                return true;
+            }
+        } else {
+            renderer.ready.store(false, std::memory_order_release);
+        }
+        if (cam.active()) cam.end(inv, false, 0);
+        return true;
+    }
 
     if (trig.armed && (sim.marioRig.ready || usePeach)) {
         bool isThr = false, isMel = false, isGun = true;

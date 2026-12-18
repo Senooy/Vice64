@@ -42,6 +42,9 @@ struct RigTriggerResult {
     bool inScenario = false;
     bool hintCam = false;
     bool zoomMinigameCam = false;
+    bool phoneActive = false;
+    bool firstPerson = false;
+    bool hidePlayerModel = false;
     uint32_t interactMask = 0;
 };
 
@@ -74,6 +77,8 @@ struct RigModeState {
     bool hasDoorBreachWall = false;
     bool wasClimbingLadder = false;
     bool wasOpeningDoor = false;
+    bool wasHidingForPhone = false;
+    ULONGLONG phoneHideUntilMs = 0;
     V ladderWallNorm{0, 1, 0};
     V doorWallNorm{0, 1, 0};
 

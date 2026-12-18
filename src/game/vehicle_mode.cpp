@@ -173,7 +173,12 @@ bool VehicleState::tickVehicleSeated(
         return false;
     }
 
-    if (!usePeach && !isCutscene) {
+    const bool phoneActive = queryPhoneActive(inv, h);
+    const bool firstPerson = queryFirstPersonActive(inv, frame.eye, actual);
+    if (phoneActive) rigMode.phoneHideUntilMs = std::max(rigMode.phoneHideUntilMs, now + 220);
+    const bool hidePlayerModel = phoneActive || firstPerson || (now < rigMode.phoneHideUntilMs);
+
+    if (!usePeach && !isCutscene && !phoneActive) {
         voice.update(inv, h, sim.audio, sim.hasPrevPose, now, false);
     }
 
@@ -184,7 +189,13 @@ bool VehicleState::tickVehicleSeated(
         v64::logf("player linked (vehicle) near=%.4f far=%.1f", zn, zf);
     }
     playerVis.hide(inv, h);
-    playerWeps.syncAndHide(inv, h, /*trackBags=*/true);
+    playerWeps.syncAndHide(inv, h, /*trackBags=*/true, phoneActive || (now < rigMode.phoneHideUntilMs));
+
+    if (hidePlayerModel != rigMode.wasHidingForPhone) {
+        rigMode.wasHidingForPhone = hidePlayerModel;
+        v64::logf("vehicle phone/FP hide player model %s (phone=%d fp=%d)",
+                  hidePlayerModel ? "ON" : "OFF", (int)phoneActive, (int)firstPerson);
+    }
 
     auto& cfg = v64::config();
     steerSmooth += (input.x - steerSmooth) * std::min(1.0f, (float)dtSec * 10.0f);
@@ -201,6 +212,40 @@ bool VehicleState::tickVehicleSeated(
     const bool isBoat = cachedIsBoat;
     const float vehSc = (isBike || isBoat) ? 0.94f : cfg.vehScale.load(std::memory_order_relaxed);
     bool usedRig = false;
+
+    if (hidePlayerModel) {
+        // Smartphone / first-person inside vehicle: hide driver's N64 mesh so phone & cockpit stay 100% clear!
+        {
+            std::lock_guard lock(sim.lock);
+            sim.origin = sim.pos = actual;
+            sim.hasPrevPose = false;
+            sim.geo.numTrianglesUsed = 0;
+            frame.triangles = 0;
+            partner.appendPartnerMesh(inv, sim, frame, h, actual, vehUsing,
+                                      isMaleNow, usePeach, false, now);
+        }
+        sim::SimFrame vp = frame;
+        V vComp = vehDelta;
+        if (vComp.len() < 1e-4f && lastVehVel.ok()) vComp = lastVehVel * (float)dtSec;
+        const float lagComp = cfg.vehLag.load(std::memory_order_relaxed);
+        if (lagComp > 0.001f && vComp.ok() && vComp.len() < 4.5f) {
+            vp.eye = vp.eye + vComp * lagComp;
+        }
+        if (sim.geo.numTrianglesUsed > 0) {
+            render::PoseOverride64 hideSh{};
+            hideSh.hideShadow = true;
+            if (!renderer.publish(sim, vp, zn, zf, 1.0f, sunDirX, sunDirY, dayFactor,
+                                  &hideSh, UINT_MAX, partner.curPartnerStartVert, partner.curPartnerVertCount)) {
+                outPublishFailed = true;
+                return true;
+            }
+        } else {
+            renderer.ready.store(false, std::memory_order_release);
+        }
+        foot = sim.prevFoot = lastSafe = actual;
+        accum = 0.0;
+        return true;
+    }
 
     if (cfg.rigMode.load(std::memory_order_relaxed) != 2 && (sim.marioRig.ready || usePeach)) {
         rig::GtaPose gp{};
