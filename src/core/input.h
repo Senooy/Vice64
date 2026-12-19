@@ -20,6 +20,7 @@ struct InputPoller {
     int crouchBtn = 0;
     int bljBtn = 0;
     bool toggle = false;
+    bool helpToggle = false;
     bool usingKeyboard = false;
 
     void poll();

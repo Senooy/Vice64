@@ -19,6 +19,7 @@
 #include "core/input.h"
 #include "core/log.h"
 #include "core/math.h"
+#include "core/updater.h"
 #include "render/d3d12_hook.h"
 #include "render/scene_renderer.h"
 #include "rig/peach_rom.h"
@@ -471,16 +472,23 @@ int wmain(int argc, wchar_t** argv) {
                     printf("0.8.16 Duo Mario+Peach OK: duoTris=%u revTris=%u shuffleBag=9/9 unique peachMute=OK\n",
                            duoTris, revTris);
 
-                    // Verify keyboard binding parser & physical scan-code mapping
-                    if (v64::parseKeyName("F3") != VK_F3) return 82;
-                    if (v64::parseKeyName("SPACE") != VK_SPACE) return 82;
+                    // Verify keyboard binding parser, physical scan-code mapping, and auto-updater helpers
+                    if (v64::parseKeyName("F3") != VK_F3 || v64::parseKeyName("F4") != VK_F4) return 82;
+                    if (v64::parseKeyName("SPACE") != VK_SPACE || v64::formatKeyName(VK_F4) != "F4") return 82;
                     if (v64::parseKeyName("LMB") != VK_LBUTTON || v64::parseKeyName("mouse1") != VK_LBUTTON) return 82;
                     if (v64::parseKeyName("RMB") != VK_RBUTTON || v64::parseKeyName("MMB") != VK_MBUTTON) return 82;
                     if (v64::parseKeyName("LCTRL") != VK_LCONTROL || v64::parseKeyName("LALT") != VK_LMENU) return 82;
                     if (v64::parseKeyName("g") != 'G' || v64::parseKeyName("AUTO") != -1 || v64::parseKeyName("NONE") != 0) return 82;
                     if (v64::parseKeyName("not_a_key") != -2) return 82;
                     if (v64::InputPoller::scanCodeToVk(0x11) <= 0 || v64::InputPoller::scanCodeToVk(0x1E) <= 0) return 83;
-                    printf("0.9.0 Keyboard/Mouse bindings OK: parseKeyName=OK scanCodes=(fwd=0x%X left=0x%X cov=0x%X)\n",
+                    if (v64::compareSemver("v0.9.1", "0.9.0") <= 0 || v64::compareSemver("v0.10.0", "v0.9.9") <= 0) return 84;
+                    if (v64::compareSemver("v0.9.0", "0.9.0") != 0 || v64::compareSemver("v0.8.9", "0.9.0") >= 0) return 84;
+                    const std::string fakeSums =
+                        "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef  Vice64.asi\n"
+                        "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210  sm64.dll\n";
+                    if (v64::findSha256InSums(fakeSums, "Vice64.asi") !=
+                        "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef") return 85;
+                    printf("0.9.0 Keyboard/Mouse + Updater OK: parseKeyName=OK scanCodes=(fwd=0x%X left=0x%X cov=0x%X) semver=OK shaSums=OK\n",
                            v64::InputPoller::scanCodeToVk(0x11),
                            v64::InputPoller::scanCodeToVk(0x1E),
                            v64::InputPoller::scanCodeToVk(0x10));

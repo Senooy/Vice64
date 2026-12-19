@@ -3,6 +3,8 @@
 #include <string>
 
 #include "core/input.h"
+#include "core/overlay.h"
+#include "core/updater.h"
 #include "game/camera.h"
 #include "game/combat.h"
 #include "game/game_types.h"
@@ -25,12 +27,15 @@ struct Vice64Runtime {
     vise::Host host{nullptr};
     vise_handle_t tickHandle{};
     std::wstring dataDir;
+    std::wstring asiPath;
     FILE* logFile = nullptr;
 
     sim::Sm64Sim sim;
     render::SceneRenderer renderer;
     render::D3D12Hook d3dHook;
     InputPoller input;
+    ControlsOverlay overlay;
+    AutoUpdater updater;
     DoorTracker doors;
     PedVisualState playerVis;
     PedWeaponTracker playerWeps;
@@ -47,6 +52,7 @@ struct Vice64Runtime {
     bool hidden = false;
     bool userStoppedAuto = false;
     bool heldToggle = false;
+    bool heldHelpToggle = false;
     ULONGLONG nextIdlePollMs = 0;
 
     int serial = 0;
@@ -76,6 +82,7 @@ struct Vice64Runtime {
     bool prevCrouchBtn = false;
     bool prevZBtn = false;
 
+    static std::wstring resolveSelfAsiPath();
     static std::wstring resolvePluginDataDir();
 
     void refreshPlayerIdentity(const Inv& inv, H h);

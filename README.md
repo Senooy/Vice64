@@ -76,7 +76,10 @@
    - Installs **`mods\vise_bootstrap.dll`** and **`plugins\Vice64.asi`**.
    - Opens a file picker so you can select your **Super Mario 64 (USA) ROM** *(tip: dropping your ROM next to `Install-Vice64.cmd` before launching it lets the installer auto-detect it!)*.
 3. **Launch & Play**
-   Start **GTA VI** normally from the **VODKA Launcher**. Once in-game, press **`F3`** (keyboard) or hold **`R3 + D-Pad Left`** (controller) to switch into Vice64! Press the same shortcut again at any time to toggle back.
+   Start **GTA VI** normally from the **VODKA Launcher**. Once in-game, press **`F3`** (keyboard) or hold **`R3 + D-Pad Left`** (controller) to switch into Vice64 — and press **`F4`** anytime to show/hide the live in-game controls overlay!
+
+> [!TIP]
+> **Automatic Updates Built-In**: Vice64 checks GitHub Releases silently in the background (`auto_update=on`), verifies new builds with **SHA-256**, and `mods\vise_bootstrap.dll` automatically applies them on your next launch before GTA VI loads the plugin (preserving your personal `tune.cfg` and `baserom.us.z64`). Set `auto_update=off` in `tune.cfg` to disable.
 
 > [!TIP]
 > In **VODKA Launcher → Mods**, both **VISE** and **`Vice64.asi`** appear with a 1-click toggle. Turning VISE off in the launcher cleanly disables Vice64 too (`mods\vise_bootstrap.dll` automatically stays dormant when VISE is toggled off).
@@ -90,6 +93,7 @@ DualSense (USB & Bluetooth), Xbox/XInput controllers, and **PC Keyboard & Mouse*
 | Action | DualSense (PS5) | Xbox / XInput | Keyboard & Mouse *(Auto QWERTY / AZERTY)* |
 | :--- | :--- | :--- | :--- |
 | **Toggle Vice64 On / Off** | Hold **R3** + **D-Pad Left** | Hold **RS** + **D-Pad Left** | **`F3`** |
+| **Show / Hide In-Game Controls Overlay** | — | — | **`F4`** *(works anytime!)* |
 | **Move** | Left Stick | Left Stick | **`W A S D`** *(QWERTY)* / **`Z Q S D`** *(AZERTY)* |
 | **Slow Walk / Tiptoe (SM64)** | Tilt Left Stick gently | Tilt Left Stick gently | Hold **`Left Alt`** + Move |
 | **Camera** | Right Stick | Right Stick | **Mouse** |
@@ -122,6 +126,7 @@ Edit `<VODKA>\plugins\Vice64\tune.cfg` **while the game is running** — Vice64 
 | `char` | `auto` \| `mario` \| `peach` | `auto` | `auto`: Jason = Mario 64, Lucia = N64 Princess Peach |
 | `duo` | `on` \| `off` | `on` | Render Mario **and** Princess Peach simultaneously when together |
 | `auto_start` | `off` \| `on` | `off` | Enable Vice64 on frame 1 (ideal for New Game / Intro / trailers) |
+| `auto_update` | `on` \| `off` | `on` | Background SHA-256-verified auto-updates from GitHub Releases (applied on next launch) |
 | `voice_cut` | `off` \| `ambient` \| `all` | `off` | `off` preserves 100% of GTA VI subtitles alongside Mario voicelines |
 | `vol` | `0.0` .. `1.0` | `0.75` | SM64 audio volume (auto-muted when playing as Princess Peach) |
 | `cam` | `centered` \| `gta` | `centered` | Pulled-back centered camera or native GTA VI camera |
@@ -132,7 +137,7 @@ Edit `<VODKA>\plugins\Vice64\tune.cfg` **while the game is running** — Vice64 
 | `rig` | `auto` \| `always` \| `off` | `auto` | `auto`: SM64 on foot/water, 15-part rig for weapons, cars & cutscenes |
 | `veh_ik` / `veh_lag` / `veh_scale` | `on`/`off`, float | `on` / `1.00` / `0.86` | Steering-wheel IK, speed camera compensation, vehicle model scale |
 | `kb_layout` | `auto` \| `qwerty` \| `azerty` | `auto` | Physical scan-code layout (`auto` = `WASD` on QWERTY, `ZQSD` on AZERTY) |
-| `key_*` | Key/Mouse names | See `tune.cfg` | Rebind any key live (`key_jump`, `key_punch`, `key_bowser`, `key_crouch_sm64`, `key_walk`, `key_cover`, `key_toggle`, `LMB`, `RMB`, `MMB`, `MOUSE4`, `NONE`, …) |
+| `key_*` | Key/Mouse names | See `tune.cfg` | Rebind any key live (`key_toggle`, `key_help`, `key_jump`, `key_punch`, `key_bowser`, `key_crouch_sm64`, `key_walk`, `key_cover`, `LMB`, `RMB`, `MMB`, `NONE`, …) |
 
 ---
 
@@ -192,15 +197,17 @@ Want to understand how Vice64 works, tweak a mechanic, add a new N64 character, 
 
 ## Project Architecture
 
-Vice64 is organized as a **strictly acyclic 24-translation-unit C++20 DAG** (`core` → `audio` / `rig` / `sim` → `render` → `game`) with zero loose global state (all runtime state is owned by `Vice64Runtime`):
+Vice64 is organized as a **strictly acyclic 26-translation-unit C++20 DAG** (`core` → `audio` / `rig` / `sim` → `render` → `game`) with zero loose global state (all runtime state is owned by `Vice64Runtime`):
 
 ```text
 ├── src/
 │   ├── core/                    # Zero D3D12 or VISE dependencies
 │   │   ├── math.h               # V, Basis, makeBasis, wrapPi, lerpAngle, SM64<->World transforms, constexpr joaat32
 │   │   ├── log.h / .cpp         # Thread-safe timestamped logger + dynamic dataDir via GetModuleHandleExW
-│   │   ├── config.h / .cpp      # Atomic TuneConfig + mtime-based reloadIfChanged()
-│   │   └── input.h / .cpp       # DualSense (winmm) + XInput (active-slot mask) + keyboard polling
+│   │   ├── config.h / .cpp      # Atomic TuneConfig + mtime-based reloadIfChanged() + live keybinding parser
+│   │   ├── input.h / .cpp       # DualSense (winmm) + XInput (active-slot mask) + physical scan-code keyboard/mouse
+│   │   ├── overlay.h / .cpp     # F4 layered per-pixel-alpha in-game controls HUD (zero D3D12/DLSS interference)
+│   │   └── updater.h / .cpp     # Background WinHTTP HTTPS + BCrypt SHA-256 GitHub Releases auto-updater
 │   ├── audio/
 │   │   ├── shuffle_bag.h        # Generic Fisher-Yates anti-repeat ShuffleBag<N>
 │   │   └── audio_engine.h/.cpp  # 32 kHz stereo waveOut SM64 synthesizer + instant mute for Peach

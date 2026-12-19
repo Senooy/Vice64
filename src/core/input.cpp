@@ -34,6 +34,7 @@ void InputPoller::clear() {
     a = b = z = 0;
     enterBtn = coverBtn = l1Btn = l2Btn = r2Btn = camResetBtn = crouchBtn = bljBtn = 0;
     toggle = false;
+    helpToggle = false;
     usingKeyboard = false;
 }
 
@@ -92,7 +93,9 @@ void InputPoller::poll() {
     clear();
     const auto& cfg = config();
     const int kToggle = cfg.keyToggle.load(std::memory_order_relaxed);
+    const int kHelp = cfg.keyHelp.load(std::memory_order_relaxed);
     toggle = keyDown(kToggle > 0 ? kToggle : VK_F3);
+    helpToggle = keyDown(kHelp);
 
     const uint64_t now = GetTickCount64();
     if (now >= nextScanMs_) {

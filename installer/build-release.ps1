@@ -282,9 +282,28 @@ Compress-Archive -LiteralPath $StageDir -DestinationPath $ZipPath -CompressionLe
 $zipInfo = [System.IO.FileInfo]::new($ZipPath)
 $zipSha  = Get-FileSha256Lower -Path $ZipPath
 
-# Also write a top-level SHA256SUMS.txt for the ZIP archive itself
+# Also emit direct auto-updater assets in OutputRoot (Vice64.asi, sm64.dll, tune.cfg.default)
+# and list all release asset checksums in top-level SHA256SUMS.txt so Vice64's built-in
+# WinHTTP/BCrypt auto-updater can verify & stage updates with zero external dependencies.
+$directAsi  = Join-Path $OutputRoot 'Vice64.asi'
+$directSm64 = Join-Path $OutputRoot 'sm64.dll'
+$directTune = Join-Path $OutputRoot 'tune.cfg.default'
+Copy-FileChecked -Src $ResolvedAsi  -Dst $directAsi
+Copy-FileChecked -Src $ResolvedSm64 -Dst $directSm64
+Copy-FileChecked -Src $ResolvedTune -Dst $directTune
+
+$asiSha  = Get-FileSha256Lower -Path $directAsi
+$sm64Sha = Get-FileSha256Lower -Path $directSm64
+$tuneSha = Get-FileSha256Lower -Path $directTune
+
+$topSums = @(
+    "$zipSha  $StageName.zip",
+    "$asiSha  Vice64.asi",
+    "$sm64Sha  sm64.dll",
+    "$tuneSha  tune.cfg.default"
+)
 $zipShaFile = Join-Path $OutputRoot 'SHA256SUMS.txt'
-[System.IO.File]::WriteAllText($zipShaFile, ("$zipSha  $StageName.zip`n"), $UTF8_NO_BOM)
+[System.IO.File]::WriteAllText($zipShaFile, (($topSums -join "`n") + "`n"), $UTF8_NO_BOM)
 
 Write-Host ''
 Write-Host '======================================================================' -ForegroundColor Green
@@ -292,6 +311,7 @@ Write-Host " Vice64 v$Version Release Package Ready!" -ForegroundColor Green
 Write-Host '======================================================================' -ForegroundColor Green
 Write-Host " Folder  : $StageDir"
 Write-Host (" ZIP     : {0} ({1:N2} MB)" -f $ZipPath, ($zipInfo.Length / 1MB))
-Write-Host " SHA-256 : $zipSha"
+Write-Host " ZIP SHA : $zipSha"
+Write-Host " ASI SHA : $asiSha"
 Write-Host " Checksum: $zipShaFile"
 Write-Host ''

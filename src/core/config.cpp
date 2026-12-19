@@ -84,6 +84,53 @@ int parseKeyName(const char* name) {
     return -2;
 }
 
+std::string formatKeyName(int vk) {
+    if (vk <= 0) return "Off";
+    if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9')) {
+        return std::string(1, static_cast<char>(vk));
+    }
+    if (vk >= VK_F1 && vk <= VK_F24) {
+        return "F" + std::to_string(vk - VK_F1 + 1);
+    }
+    switch (vk) {
+        case VK_LBUTTON:  return "LMB";
+        case VK_RBUTTON:  return "RMB";
+        case VK_MBUTTON:  return "MMB";
+        case VK_XBUTTON1: return "Mouse4";
+        case VK_XBUTTON2: return "Mouse5";
+        case VK_SPACE:    return "Space";
+        case VK_TAB:      return "Tab";
+        case VK_RETURN:   return "Enter";
+        case VK_ESCAPE:   return "Esc";
+        case VK_BACK:     return "Bksp";
+        case VK_LCONTROL: return "LCtrl";
+        case VK_RCONTROL: return "RCtrl";
+        case VK_CONTROL:  return "Ctrl";
+        case VK_LSHIFT:   return "LShift";
+        case VK_RSHIFT:   return "RShift";
+        case VK_SHIFT:    return "Shift";
+        case VK_LMENU:    return "LAlt";
+        case VK_RMENU:    return "RAlt";
+        case VK_MENU:     return "Alt";
+        case VK_CAPITAL:  return "Caps";
+        case VK_UP:       return "Up";
+        case VK_DOWN:     return "Down";
+        case VK_LEFT:     return "Left";
+        case VK_RIGHT:    return "Right";
+        case VK_INSERT:   return "Ins";
+        case VK_DELETE:   return "Del";
+        case VK_HOME:     return "Home";
+        case VK_END:      return "End";
+        case VK_PRIOR:    return "PgUp";
+        case VK_NEXT:     return "PgDn";
+        default: {
+            char buf[16]{};
+            std::snprintf(buf, sizeof(buf), "0x%02X", vk & 0xFF);
+            return buf;
+        }
+    }
+}
+
 void TuneConfig::reloadIfChanged(const std::wstring& dataDir) {
     const uint64_t now = GetTickCount64();
     std::wstring path = dataDir;
@@ -143,9 +190,11 @@ void TuneConfig::reloadIfChanged(const std::wstring& dataDir) {
     int chm = charMode.load(std::memory_order_relaxed);
     int duo = duoMode.load(std::memory_order_relaxed);
     int mp = multiPass.load(std::memory_order_relaxed);
+    int au = autoUpdate.load(std::memory_order_relaxed);
 
     int kbl = kbLayout.load(std::memory_order_relaxed);
     int kToggle = keyToggle.load(std::memory_order_relaxed);
+    int kHelp = keyHelp.load(std::memory_order_relaxed);
     int kJump = keyJump.load(std::memory_order_relaxed);
     int kPunch = keyPunch.load(std::memory_order_relaxed);
     int kPunchAlt = keyPunchAlt.load(std::memory_order_relaxed);
@@ -320,9 +369,15 @@ void TuneConfig::reloadIfChanged(const std::wstring& dataDir) {
             if (!_stricmp(val, "auto") || !_stricmp(val, "0")) kbl = 0;
             else if (!_stricmp(val, "qwerty") || !_stricmp(val, "wasd") || !_stricmp(val, "1")) kbl = 1;
             else if (!_stricmp(val, "azerty") || !_stricmp(val, "zqsd") || !_stricmp(val, "2")) kbl = 2;
+        } else if (!_stricmp(key, "auto_update")) {
+            if (!_stricmp(val, "on") || !_stricmp(val, "1") || !_stricmp(val, "true")) au = 1;
+            else if (!_stricmp(val, "off") || !_stricmp(val, "0") || !_stricmp(val, "false")) au = 0;
         } else if (!_stricmp(key, "key_toggle")) {
             const int vk = parseKeyName(val);
             if (vk >= 0) kToggle = vk;
+        } else if (!_stricmp(key, "key_help")) {
+            const int vk = parseKeyName(val);
+            if (vk >= 0) kHelp = vk;
         } else if (!_stricmp(key, "key_jump")) {
             const int vk = parseKeyName(val);
             if (vk >= 0) kJump = vk;
@@ -388,8 +443,10 @@ void TuneConfig::reloadIfChanged(const std::wstring& dataDir) {
         (chm != charMode.exchange(chm)) |
         (duo != duoMode.exchange(duo)) |
         (mp != multiPass.exchange(mp)) |
+        (au != autoUpdate.exchange(au)) |
         (kbl != kbLayout.exchange(kbl)) |
         (kToggle != keyToggle.exchange(kToggle)) |
+        (kHelp != keyHelp.exchange(kHelp)) |
         (kJump != keyJump.exchange(kJump)) |
         (kPunch != keyPunch.exchange(kPunch)) |
         (kPunchAlt != keyPunchAlt.exchange(kPunchAlt)) |

@@ -29,10 +29,12 @@ struct TuneConfig {
 
     // 0 = single clean G-buffer draw per frame (zero Peach duplication + 9.5x fewer GPU draws); 1 = multi-pass
     std::atomic<int> multiPass{0};
+    std::atomic<int> autoUpdate{1};        // 1 = background GitHub Releases check + next-launch auto-apply
 
     // Keyboard & Mouse bindings (0 = auto physical scan codes, 1 = QWERTY WASD, 2 = AZERTY ZQSD)
     std::atomic<int> kbLayout{0};
     std::atomic<int> keyToggle{0x72};      // VK_F3
+    std::atomic<int> keyHelp{0x73};        // VK_F4 (In-game controls overlay)
     std::atomic<int> keyJump{0x20};        // VK_SPACE
     std::atomic<int> keyPunch{0x01};       // VK_LBUTTON (Left Click)
     std::atomic<int> keyPunchAlt{'J'};     // 'J' (legacy alt)
@@ -85,5 +87,8 @@ TuneConfig& config();
 
 // Parse a human-friendly key name from tune.cfg into a Windows VK code (0 = disabled, -1 = AUTO, -2 = invalid).
 int parseKeyName(const char* name);
+
+// Format a Windows VK code (or -1 AUTO) back into a concise display label for the F4 HUD overlay.
+std::string formatKeyName(int vk);
 
 } // namespace v64

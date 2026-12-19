@@ -33,9 +33,9 @@ if not defined SM64_SRC set "SM64_SRC=..\sm64\src"
 if not exist build\obj mkdir build\obj
 
 set "COPTS=/nologo /c /MP /std:c++20 /utf-8 /EHsc /O2 /MT /arch:AVX2 /GL /Isrc /I"%VISE_SDK_INC%" /I"%SM64_SRC%" /Fobuild\obj\"
-set "LIBS=/nologo /LTCG /delayload:sm64.dll sm64.lib delayimp.lib user32.lib winmm.lib d3d12.lib d3dcompiler.lib bcrypt.lib dxgi.lib"
+set "LIBS=/nologo /LTCG /delayload:sm64.dll sm64.lib delayimp.lib user32.lib gdi32.lib winmm.lib winhttp.lib d3d12.lib d3dcompiler.lib bcrypt.lib dxgi.lib"
 
-set "CORE_SRCS=src\core\config.cpp src\core\input.cpp src\core\log.cpp"
+set "CORE_SRCS=src\core\config.cpp src\core\input.cpp src\core\log.cpp src\core\overlay.cpp src\core\updater.cpp"
 set "AUDIO_SRCS=src\audio\audio_engine.cpp"
 set "RIG_SRCS=src\rig\peach_rom.cpp src\rig\skeleton_rig.cpp src\rig\weapon_meshes.cpp"
 set "SIM_SRCS=src\sim\sm64_sim.cpp"
@@ -48,7 +48,7 @@ if exist test-native.cpp set "TEST_SRC=test-native.cpp"
 cl %COPTS% %CORE_SRCS% %AUDIO_SRCS% %RIG_SRCS% %SIM_SRCS% %RENDER_SRCS% %GAME_SRCS% %TEST_SRC%
 if errorlevel 1 exit /b 1
 
-set "SHARED_OBJS=build\obj\config.obj build\obj\input.obj build\obj\log.obj build\obj\audio_engine.obj build\obj\peach_rom.obj build\obj\skeleton_rig.obj build\obj\weapon_meshes.obj build\obj\sm64_sim.obj build\obj\d3d12_hook.obj build\obj\depth_probe.obj build\obj\exports.obj build\obj\gpu_pipeline.obj build\obj\scene_renderer.obj"
+set "SHARED_OBJS=build\obj\config.obj build\obj\input.obj build\obj\log.obj build\obj\overlay.obj build\obj\updater.obj build\obj\audio_engine.obj build\obj\peach_rom.obj build\obj\skeleton_rig.obj build\obj\weapon_meshes.obj build\obj\sm64_sim.obj build\obj\d3d12_hook.obj build\obj\depth_probe.obj build\obj\exports.obj build\obj\gpu_pipeline.obj build\obj\scene_renderer.obj"
 set "GAME_OBJS=build\obj\camera.obj build\obj\combat.obj build\obj\partner_duo.obj build\obj\ped_visual.obj build\obj\plugin.obj build\obj\rig_mode.obj build\obj\sm64_mode.obj build\obj\vehicle_mode.obj build\obj\voice_swap.obj build\obj\world_probe.obj"
 
 link /DLL /OUT:Vice64Native.asi %SHARED_OBJS% %GAME_OBJS% %LIBS%

@@ -18,6 +18,19 @@ void VISE_CALL tickThunk(void*, double dt) {
 }
 } // namespace
 
+std::wstring Vice64Runtime::resolveSelfAsiPath() {
+    wchar_t path[32768]{};
+    HMODULE selfMod = nullptr;
+    if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                               GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           reinterpret_cast<LPCWSTR>(&Vice64Runtime::resolveSelfAsiPath),
+                           &selfMod) &&
+        selfMod && GetModuleFileNameW(selfMod, path, 32768) > 0) {
+        return std::wstring(path);
+    }
+    return {};
+}
+
 std::wstring Vice64Runtime::resolvePluginDataDir() {
     wchar_t path[32768]{};
     HMODULE selfMod = nullptr;
@@ -187,8 +200,13 @@ void Vice64Runtime::onTick(double /*dt*/) {
 
     const bool edge = focus && input.toggle && !heldToggle;
     heldToggle = focus && input.toggle;
+    const bool helpEdge = focus && input.helpToggle && !heldHelpToggle;
+    heldHelpToggle = focus && input.helpToggle;
     auto& cfg = v64::config();
     cfg.reloadIfChanged(dataDir);
+
+    if (helpEdge) overlay.toggleVisible();
+    overlay.syncState(focus ? win : nullptr, focus, active, curUsePeach, updater.statusText());
 
     const bool autoWant = (!active && cfg.autoStart.load(std::memory_order_relaxed) != 0 && !userStoppedAuto);
     if (!active && !edge && !autoWant) return;
@@ -401,15 +419,21 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info) {
         return r;
     }
 
+    rt->asiPath = v64::game::Vice64Runtime::resolveSelfAsiPath();
     rt->dataDir = v64::game::Vice64Runtime::resolvePluginDataDir();
     v64::setDataDir(rt->dataDir);
     rt->logFile = _wfopen((rt->dataDir + L"\\native.log").c_str(), L"w");
     v64::setLogFile(rt->logFile);
 
+    rt->overlay.start();
+    rt->updater.start(rt->dataDir, rt->asiPath);
+
     v64::render::setActiveExportRenderer(&rt->renderer);
     rt->d3dHook.install(&rt->renderer);
 
     if (!rt->host.has_natives() || !rt->host.has_capability("script_tick")) {
+        rt->updater.shutdown();
+        rt->overlay.shutdown();
         rt->d3dHook.shutdown();
         v64::render::setActiveExportRenderer(nullptr);
         v64::setLogFile(nullptr);
@@ -420,7 +444,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* api, vise_plugin_info_v1* info) {
     v64::game::gRuntime = std::move(rt);
     auto r = v64::game::gRuntime->host.register_tick(&v64::game::tickThunk, nullptr,
                                                      &v64::game::gRuntime->tickHandle);
-    v64::logf("Vice64 0.9.0 F3 ready status=%d", r);
+    v64::logf("Vice64 0.9.0 F3/F4 ready status=%d", r);
     return r;
 }
 
@@ -430,6 +454,8 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* api) {
     rt->host.unregister_tick(rt->tickHandle);
     // Stop active gameplay BEFORE tearing down hook/sim/renderer so native ped/cam/door restore is 100% clean!
     if (rt->active) rt->stop(v64::game::Inv(rt->host), "shutdown");
+    rt->updater.shutdown();
+    rt->overlay.shutdown();
     rt->d3dHook.shutdown();
     v64::render::setActiveExportRenderer(nullptr);
     rt->renderer.shutdown();

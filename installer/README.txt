@@ -39,6 +39,7 @@
   Action                          | DualSense           | Xbox               | Keyboard & Mouse
   --------------------------------+---------------------+--------------------+------------------------
   Toggle Vice64 On / Off          | Hold R3 + D-Pad Left| Hold RS + D-Pad L  | F3
+  Show / Hide Controls Overlay    | -                   | -                  | F4 (anytime!)
   Move                            | Left Stick          | Left Stick         | WASD (QWERTY) / ZQSD (AZERTY)
   Slow Walk / Tiptoe (SM64)       | Tilt Left Stick     | Tilt Left Stick    | Hold Left Alt + Move
   Camera                          | Right Stick         | Right Stick        | Mouse
@@ -93,6 +94,7 @@
     char=auto       (auto | mario | peach)
     duo=on          (on | off: simultaneous Mario + Peach Duo)
     auto_start=off  (on to activate on frame 1 of New Game / Intro)
+    auto_update=on  (on | off: silent SHA-256-verified auto-updates on next launch)
     voice_cut=off   (off | ambient | all: Mario voices & GTA VI subtitles)
     cam=centered    (centered | gta: centered pulled-back camera)
     cam_dist=5.60   (on-foot camera distance in meters)
