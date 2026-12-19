@@ -30,6 +30,24 @@ struct TuneConfig {
     // 0 = single clean G-buffer draw per frame (zero Peach duplication + 9.5x fewer GPU draws); 1 = multi-pass
     std::atomic<int> multiPass{0};
 
+    // Keyboard & Mouse bindings (0 = auto physical scan codes, 1 = QWERTY WASD, 2 = AZERTY ZQSD)
+    std::atomic<int> kbLayout{0};
+    std::atomic<int> keyToggle{0x72};      // VK_F3
+    std::atomic<int> keyJump{0x20};        // VK_SPACE
+    std::atomic<int> keyPunch{0x01};       // VK_LBUTTON (Left Click)
+    std::atomic<int> keyPunchAlt{'J'};     // 'J' (legacy alt)
+    std::atomic<int> keyCrouchSm64{0xA2};  // VK_LCONTROL
+    std::atomic<int> keyBowser{'G'};       // 'G' (Grab / Bowser-Spin)
+    std::atomic<int> keyBowserAlt{0x04};   // VK_MBUTTON (Middle Click)
+    std::atomic<int> keyWalk{0xA4};        // VK_LMENU (Left Alt = SM64 precision slow walk)
+    std::atomic<int> keyBlj{'B'};          // 'B' (Instant BLJ Turbo)
+    std::atomic<int> keyWeapon{0x09};      // VK_TAB
+    std::atomic<int> keyAim{0x02};         // VK_RBUTTON (Right Click)
+    std::atomic<int> keyEnter{'F'};        // 'F' (Enter Vehicle / Interact)
+    std::atomic<int> keyCover{-1};         // -1 = AUTO physical scan code 0x10 (Q on QWERTY, A on AZERTY)
+    std::atomic<int> keyCrouchGta{'C'};    // 'C' (Native GTA VI armed crouch)
+    std::atomic<int> keyCamReset{'R'};     // 'R' (Recenter camera behind Mario)
+
     std::atomic<float> camBias{-0.22f};
     std::atomic<float> camDist{5.60f};
     std::atomic<float> camH{1.15f};
@@ -64,5 +82,8 @@ private:
 };
 
 TuneConfig& config();
+
+// Parse a human-friendly key name from tune.cfg into a Windows VK code (0 = disabled, -1 = AUTO, -2 = invalid).
+int parseKeyName(const char* name);
 
 } // namespace v64

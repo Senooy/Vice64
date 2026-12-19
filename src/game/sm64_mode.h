@@ -28,6 +28,8 @@ struct BowserGrabState {
     float angleVel = 0.0f;
     float stickPrevYaw = 0.0f;
     bool hasStickPrev = false;
+    float prevCamYaw = 0.0f;
+    bool hasPrevCamYaw = false;
     float spinAccumSound = 0.0f;
     int phaseTicks = 0;
     int idleTicks = 0;
@@ -50,8 +52,8 @@ struct BowserGrabState {
         startPos = {};
         orbitRadius = 1.35f;
         liftHeight = 0.95f;
-        spinYaw = prevSpinYaw = angleVel = stickPrevYaw = spinAccumSound = 0.0f;
-        hasStickPrev = heldMode = prevR2 = prevB = false;
+        spinYaw = prevSpinYaw = angleVel = stickPrevYaw = prevCamYaw = spinAccumSound = 0.0f;
+        hasStickPrev = hasPrevCamYaw = heldMode = prevR2 = prevB = false;
         phaseTicks = idleTicks = 0;
         grabStartMs = 0;
         lastRagdollPulseMs = 0;

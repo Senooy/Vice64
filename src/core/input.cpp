@@ -4,6 +4,7 @@
 #include <windows.h>
 #include <mmsystem.h>
 
+#include "config.h"
 #include "input.h"
 #include "log.h"
 
@@ -14,7 +15,18 @@
 namespace v64 {
 
 bool InputPoller::keyDown(int vk) {
+    if (vk <= 0) return false;
     return (GetAsyncKeyState(vk) & 0x8000) != 0;
+}
+
+int InputPoller::scanCodeToVk(uint32_t scanCode) {
+    HWND fg = GetForegroundWindow();
+    DWORD tid = fg ? GetWindowThreadProcessId(fg, nullptr) : 0u;
+    HKL hkl = GetKeyboardLayout(tid);
+    if (!hkl) hkl = GetKeyboardLayout(0);
+    UINT vk = MapVirtualKeyExW(scanCode, MAPVK_VSC_TO_VK_EX, hkl);
+    if (vk == 0u) vk = MapVirtualKeyW(scanCode, MAPVK_VSC_TO_VK);
+    return static_cast<int>(vk);
 }
 
 void InputPoller::clear() {
@@ -22,6 +34,7 @@ void InputPoller::clear() {
     a = b = z = 0;
     enterBtn = coverBtn = l1Btn = l2Btn = r2Btn = camResetBtn = crouchBtn = bljBtn = 0;
     toggle = false;
+    usingKeyboard = false;
 }
 
 void InputPoller::ensureXInput() {
@@ -77,7 +90,9 @@ void InputPoller::scanPads() {
 
 void InputPoller::poll() {
     clear();
-    toggle = keyDown(VK_F3);
+    const auto& cfg = config();
+    const int kToggle = cfg.keyToggle.load(std::memory_order_relaxed);
+    toggle = keyDown(kToggle > 0 ? kToggle : VK_F3);
 
     const uint64_t now = GetTickCount64();
     if (now >= nextScanMs_) {
@@ -176,29 +191,89 @@ void InputPoller::poll() {
         nextScanMs_ = 0;
     }
 
-    // 3. Keyboard bindings (preserved 100% identically)
-    const int ax = static_cast<int>(keyDown('D')) - static_cast<int>(keyDown('Q'));
-    const int ay = static_cast<int>(keyDown('S')) - static_cast<int>(keyDown('Z'));
+    // 3. Universal Keyboard & Mouse bindings (auto-adapts to QWERTY, AZERTY, QWERTZ via physical scan codes + live tune.cfg overrides!)
+    const int layout = cfg.kbLayout.load(std::memory_order_relaxed);
+    int vkFwd = 'W', vkBack = 'S', vkLeft = 'A', vkRight = 'D';
+    if (layout == 2) {
+        vkFwd = 'Z';
+        vkLeft = 'Q';
+    } else if (layout == 0) {
+        const int scFwd = scanCodeToVk(0x11);   // Physical W (QWERTY) / Z (AZERTY)
+        const int scLeft = scanCodeToVk(0x1E);  // Physical A (QWERTY) / Q (AZERTY)
+        const int scBack = scanCodeToVk(0x1F);  // Physical S
+        const int scRight = scanCodeToVk(0x20); // Physical D
+        if (scFwd > 0) vkFwd = scFwd;
+        if (scLeft > 0) vkLeft = scLeft;
+        if (scBack > 0) vkBack = scBack;
+        if (scRight > 0) vkRight = scRight;
+    }
+
+    const int ax = static_cast<int>(keyDown(vkRight)) - static_cast<int>(keyDown(vkLeft));
+    const int ay = static_cast<int>(keyDown(vkBack)) - static_cast<int>(keyDown(vkFwd));
+    const bool kbWalkSlow = keyDown(cfg.keyWalk.load(std::memory_order_relaxed));
     if (ax || ay) {
+        usingKeyboard = true;
         x = static_cast<float>(ax);
         y = static_cast<float>(ay);
+        const float mag = std::sqrt(x * x + y * y);
+        if (mag > 1.0f) {
+            x /= mag;
+            y /= mag;
+        }
+        if (kbWalkSlow) {
+            x *= 0.42f;
+            y *= 0.42f;
+        }
+    } else {
+        const float mag = std::sqrt(x * x + y * y);
+        if (mag > 1.0f) {
+            x /= mag;
+            y /= mag;
+        }
     }
-    const float mag = std::sqrt(x * x + y * y);
-    if (mag > 1.0f) {
-        x /= mag;
-        y /= mag;
+
+    const bool kbWeapon = keyDown(cfg.keyWeapon.load(std::memory_order_relaxed));
+    const bool kbAim = keyDown(cfg.keyAim.load(std::memory_order_relaxed));
+    const bool kbJump = keyDown(cfg.keyJump.load(std::memory_order_relaxed));
+    // Suppress Left-Click punch while weapon wheel (Tab/L1) is held so selecting a weapon never punches!
+    const bool kbPunchRaw = keyDown(cfg.keyPunch.load(std::memory_order_relaxed)) ||
+                            keyDown(cfg.keyPunchAlt.load(std::memory_order_relaxed));
+    const bool kbPunch = kbPunchRaw && !kbWeapon && (l1Btn == 0);
+    const bool kbZ = keyDown(cfg.keyCrouchSm64.load(std::memory_order_relaxed));
+    const bool kbBowser = keyDown(cfg.keyBowser.load(std::memory_order_relaxed)) ||
+                          keyDown(cfg.keyBowserAlt.load(std::memory_order_relaxed));
+    const bool kbEnter = keyDown(cfg.keyEnter.load(std::memory_order_relaxed));
+    const int coverCfg = cfg.keyCover.load(std::memory_order_relaxed);
+    int vkCover = coverCfg;
+    if (coverCfg < 0) {
+        if (layout == 2) vkCover = 'A';
+        else if (layout == 1) vkCover = 'Q';
+        else {
+            const int scCov = scanCodeToVk(0x10); // Physical Q (QWERTY) / A (AZERTY) — zero conflict with E interact!
+            vkCover = (scCov > 0) ? scCov : 'Q';
+        }
     }
-    a = a || keyDown(VK_SPACE);
-    b = b || keyDown('J');
-    z = z || keyDown(VK_LCONTROL);
-    enterBtn = enterBtn || keyDown('F');
-    coverBtn = coverBtn || keyDown('E');
-    crouchBtn = crouchBtn || keyDown('C');
-    bljBtn = bljBtn || keyDown('B');
-    l1Btn = l1Btn || keyDown(VK_TAB);
-    l2Btn = l2Btn || keyDown(VK_RBUTTON);
-    r2Btn = r2Btn || keyDown(VK_LBUTTON);
-    camResetBtn = camResetBtn || keyDown('R');
+    const bool kbCover = keyDown(vkCover);
+    const bool kbCrouchGta = keyDown(cfg.keyCrouchGta.load(std::memory_order_relaxed));
+    const bool kbBlj = keyDown(cfg.keyBlj.load(std::memory_order_relaxed));
+    const bool kbCamReset = keyDown(cfg.keyCamReset.load(std::memory_order_relaxed));
+
+    if (kbWeapon || kbAim || kbJump || kbPunchRaw || kbZ || kbBowser || kbEnter ||
+        kbCover || kbCrouchGta || kbBlj || kbCamReset) {
+        usingKeyboard = true;
+    }
+
+    a = a || kbJump;
+    b = b || kbPunch;
+    z = z || kbZ;
+    enterBtn = enterBtn || kbEnter;
+    coverBtn = coverBtn || kbCover;
+    crouchBtn = crouchBtn || kbCrouchGta;
+    bljBtn = bljBtn || kbBlj;
+    l1Btn = l1Btn || kbWeapon;
+    l2Btn = l2Btn || kbAim;
+    r2Btn = r2Btn || kbBowser;
+    camResetBtn = camResetBtn || kbCamReset;
 }
 
 } // namespace v64

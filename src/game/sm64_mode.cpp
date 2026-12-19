@@ -260,6 +260,8 @@ const char* OnFootState::tickSm64OnFoot(
             bowserGrab.angleVel = 0.0f;
             bowserGrab.stickPrevYaw = 0.0f;
             bowserGrab.hasStickPrev = false;
+            bowserGrab.prevCamYaw = frame.rot.z;
+            bowserGrab.hasPrevCamYaw = true;
             bowserGrab.spinAccumSound = 0.0f;
             bowserGrab.phaseTicks = 0;
             bowserGrab.idleTicks = 0;
@@ -720,7 +722,8 @@ const char* OnFootState::tickSm64OnFoot(
                     stepR2Edge = false;
                     stepBEdge = false;
 
-                    // Exact SM64 act_holding_bowser circular stick tracking!
+                    // Exact SM64 act_holding_bowser circular stick tracking + PC Mouse swipe & A/D keyboard spin!
+                    bool spunThisTick = false;
                     const float sMag = sqrtf(input.x * input.x + input.y * input.y);
                     if (sMag > 0.45f) {
                         const float sYaw = atan2f(input.x, input.y);
@@ -730,11 +733,33 @@ const char* OnFootState::tickSm64OnFoot(
                         } else {
                             const float dYaw = wrapPi(sYaw - bowserGrab.stickPrevYaw);
                             bowserGrab.stickPrevYaw = sYaw;
-                            const float spinAccel = std::clamp(dYaw * 0.055f, -0.065f, 0.065f);
-                            bowserGrab.angleVel = std::clamp(bowserGrab.angleVel + spinAccel, -0.52f, 0.52f);
+                            if (fabsf(dYaw) > 0.01f) {
+                                const float spinAccel = std::clamp(dYaw * 0.055f, -0.065f, 0.065f);
+                                bowserGrab.angleVel = std::clamp(bowserGrab.angleVel + spinAccel, -0.52f, 0.52f);
+                                spunThisTick = true;
+                            } else if (input.usingKeyboard && fabsf(input.x) > 0.5f && fabsf(input.y) < 0.25f) {
+                                // Holding A/D (or Q/D on AZERTY) smoothly ramps spin on keyboard!
+                                bowserGrab.angleVel = std::clamp(bowserGrab.angleVel - input.x * 0.022f, -0.52f, 0.52f);
+                                spunThisTick = true;
+                            }
                         }
                     } else {
                         bowserGrab.hasStickPrev = false;
+                    }
+
+                    // PC Mouse horizontal whip (camera yaw delta) also drives Bowser-Spin smoothly!
+                    if (bowserGrab.hasPrevCamYaw) {
+                        const float dCamYaw = wrapPi(frame.rot.z - bowserGrab.prevCamYaw);
+                        if (!spunThisTick && fabsf(dCamYaw) > 0.008f) {
+                            const float mouseAccel = std::clamp(dCamYaw * 0.48f, -0.085f, 0.085f);
+                            bowserGrab.angleVel = std::clamp(bowserGrab.angleVel + mouseAccel, -0.52f, 0.52f);
+                            spunThisTick = true;
+                        }
+                    }
+                    bowserGrab.prevCamYaw = frame.rot.z;
+                    bowserGrab.hasPrevCamYaw = true;
+
+                    if (!spunThisTick && sMag <= 0.45f) {
                         if (bowserGrab.angleVel > 0.010f) bowserGrab.angleVel -= 0.010f;
                         else if (bowserGrab.angleVel < -0.010f) bowserGrab.angleVel += 0.010f;
                         else bowserGrab.angleVel = 0.0f;

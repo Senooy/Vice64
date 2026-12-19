@@ -326,12 +326,21 @@ void Vice64Runtime::onTick(double /*dt*/) {
 
     const bool rawEnterEdge = focus && (input.enterBtn != 0 && !prevEnterBtn);
     const bool coverEdge = focus && (input.coverBtn != 0 && !prevCoverBtn);
+    const bool camResetEdge = focus && (input.camResetBtn != 0 && !prevCamResetBtn);
     const bool zEdge = focus && (input.z != 0 && !prevZBtn);
     prevEnterBtn = (input.enterBtn != 0);
     prevCoverBtn = (input.coverBtn != 0);
     prevCamResetBtn = (input.camResetBtn != 0);
     prevCrouchBtn = (input.crouchBtn != 0);
     prevZBtn = (input.z != 0);
+
+    // Recenter gameplay camera behind Mario on R (keyboard) or short R3 tap (controller)
+    if (camResetEdge && !isCutscene && !vehUsing.valid()) {
+        if (!rigMode.pedRigUnlocked && sim.id >= 0 && std::isfinite(sim.mario.faceAngle)) {
+            e.set_heading_rad(sim.mario.faceAngle + kPi);
+        }
+        inv.call<void>(N::CAMERA::_RESET_GAMEPLAY_CAM_HEADING);
+    }
 
     // 1. Vehicle mode (driving & clean exit transition)
     H enteringVeh = inv.call<H>(N::PED::GET_VEHICLE_PED_IS_ENTERING, h, false);

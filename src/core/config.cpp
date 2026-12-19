@@ -19,6 +19,71 @@ TuneConfig& config() {
     return instance;
 }
 
+int parseKeyName(const char* name) {
+    if (!name || !name[0]) return -2;
+    if (!_stricmp(name, "none") || !_stricmp(name, "off") || !_stricmp(name, "0")) return 0;
+    if (!_stricmp(name, "auto")) return -1;
+
+    // Single ASCII letter or digit ('A'-'Z', '0'-'9')
+    if (name[1] == '\0') {
+        const unsigned char c = static_cast<unsigned char>(name[0]);
+        if (c >= 'a' && c <= 'z') return static_cast<int>(c - 'a' + 'A');
+        if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) return static_cast<int>(c);
+    }
+
+    // Function keys F1..F24
+    if ((name[0] == 'f' || name[0] == 'F') && name[1] >= '1' && name[1] <= '9') {
+        char* end = nullptr;
+        const long fn = std::strtol(name + 1, &end, 10);
+        if (end && *end == '\0' && fn >= 1 && fn <= 24) {
+            return VK_F1 + static_cast<int>(fn - 1);
+        }
+    }
+
+    // Named keys & mouse buttons
+    if (!_stricmp(name, "space") || !_stricmp(name, "spacebar")) return VK_SPACE;
+    if (!_stricmp(name, "tab")) return VK_TAB;
+    if (!_stricmp(name, "enter") || !_stricmp(name, "return")) return VK_RETURN;
+    if (!_stricmp(name, "esc") || !_stricmp(name, "escape")) return VK_ESCAPE;
+    if (!_stricmp(name, "backspace") || !_stricmp(name, "back")) return VK_BACK;
+    if (!_stricmp(name, "lctrl") || !_stricmp(name, "lcontrol") || !_stricmp(name, "leftctrl")) return VK_LCONTROL;
+    if (!_stricmp(name, "rctrl") || !_stricmp(name, "rcontrol") || !_stricmp(name, "rightctrl")) return VK_RCONTROL;
+    if (!_stricmp(name, "ctrl") || !_stricmp(name, "control")) return VK_CONTROL;
+    if (!_stricmp(name, "lshift") || !_stricmp(name, "leftshift")) return VK_LSHIFT;
+    if (!_stricmp(name, "rshift") || !_stricmp(name, "rightshift")) return VK_RSHIFT;
+    if (!_stricmp(name, "shift")) return VK_SHIFT;
+    if (!_stricmp(name, "lalt") || !_stricmp(name, "leftalt") || !_stricmp(name, "lmenu")) return VK_LMENU;
+    if (!_stricmp(name, "ralt") || !_stricmp(name, "rightalt") || !_stricmp(name, "rmenu")) return VK_RMENU;
+    if (!_stricmp(name, "alt") || !_stricmp(name, "menu")) return VK_MENU;
+    if (!_stricmp(name, "capslock") || !_stricmp(name, "caps")) return VK_CAPITAL;
+    if (!_stricmp(name, "up")) return VK_UP;
+    if (!_stricmp(name, "down")) return VK_DOWN;
+    if (!_stricmp(name, "left")) return VK_LEFT;
+    if (!_stricmp(name, "right")) return VK_RIGHT;
+    if (!_stricmp(name, "insert") || !_stricmp(name, "ins")) return VK_INSERT;
+    if (!_stricmp(name, "delete") || !_stricmp(name, "del")) return VK_DELETE;
+    if (!_stricmp(name, "home")) return VK_HOME;
+    if (!_stricmp(name, "end")) return VK_END;
+    if (!_stricmp(name, "pgup") || !_stricmp(name, "pageup")) return VK_PRIOR;
+    if (!_stricmp(name, "pgdn") || !_stricmp(name, "pagedown")) return VK_NEXT;
+
+    if (!_stricmp(name, "lmb") || !_stricmp(name, "mouse1") || !_stricmp(name, "lbutton")) return VK_LBUTTON;
+    if (!_stricmp(name, "rmb") || !_stricmp(name, "mouse2") || !_stricmp(name, "rbutton")) return VK_RBUTTON;
+    if (!_stricmp(name, "mmb") || !_stricmp(name, "mouse3") || !_stricmp(name, "mbutton")) return VK_MBUTTON;
+    if (!_stricmp(name, "mouse4") || !_stricmp(name, "xbutton1") || !_stricmp(name, "mb4")) return VK_XBUTTON1;
+    if (!_stricmp(name, "mouse5") || !_stricmp(name, "xbutton2") || !_stricmp(name, "mb5")) return VK_XBUTTON2;
+
+    // Optional hex VK literal (e.g. 0x72)
+    if (name[0] == '0' && (name[1] == 'x' || name[1] == 'X')) {
+        char* end = nullptr;
+        const long vk = std::strtol(name, &end, 16);
+        if (end && *end == '\0' && vk >= 1 && vk <= 254) {
+            return static_cast<int>(vk);
+        }
+    }
+    return -2;
+}
+
 void TuneConfig::reloadIfChanged(const std::wstring& dataDir) {
     const uint64_t now = GetTickCount64();
     std::wstring path = dataDir;
@@ -78,6 +143,23 @@ void TuneConfig::reloadIfChanged(const std::wstring& dataDir) {
     int chm = charMode.load(std::memory_order_relaxed);
     int duo = duoMode.load(std::memory_order_relaxed);
     int mp = multiPass.load(std::memory_order_relaxed);
+
+    int kbl = kbLayout.load(std::memory_order_relaxed);
+    int kToggle = keyToggle.load(std::memory_order_relaxed);
+    int kJump = keyJump.load(std::memory_order_relaxed);
+    int kPunch = keyPunch.load(std::memory_order_relaxed);
+    int kPunchAlt = keyPunchAlt.load(std::memory_order_relaxed);
+    int kCrouchSm64 = keyCrouchSm64.load(std::memory_order_relaxed);
+    int kBowser = keyBowser.load(std::memory_order_relaxed);
+    int kBowserAlt = keyBowserAlt.load(std::memory_order_relaxed);
+    int kWalk = keyWalk.load(std::memory_order_relaxed);
+    int kBlj = keyBlj.load(std::memory_order_relaxed);
+    int kWeapon = keyWeapon.load(std::memory_order_relaxed);
+    int kAim = keyAim.load(std::memory_order_relaxed);
+    int kEnter = keyEnter.load(std::memory_order_relaxed);
+    int kCover = keyCover.load(std::memory_order_relaxed);
+    int kCrouchGta = keyCrouchGta.load(std::memory_order_relaxed);
+    int kCamReset = keyCamReset.load(std::memory_order_relaxed);
 
     float cb = camBias.load(std::memory_order_relaxed);
     float cd = camDist.load(std::memory_order_relaxed);
@@ -234,6 +316,55 @@ void TuneConfig::reloadIfChanged(const std::wstring& dataDir) {
         } else if (!_stricmp(key, "vol")) {
             const float v = static_cast<float>(std::atof(val));
             if (std::isfinite(v)) vol = std::clamp(v, 0.0f, 1.0f);
+        } else if (!_stricmp(key, "kb_layout")) {
+            if (!_stricmp(val, "auto") || !_stricmp(val, "0")) kbl = 0;
+            else if (!_stricmp(val, "qwerty") || !_stricmp(val, "wasd") || !_stricmp(val, "1")) kbl = 1;
+            else if (!_stricmp(val, "azerty") || !_stricmp(val, "zqsd") || !_stricmp(val, "2")) kbl = 2;
+        } else if (!_stricmp(key, "key_toggle")) {
+            const int vk = parseKeyName(val);
+            if (vk >= 0) kToggle = vk;
+        } else if (!_stricmp(key, "key_jump")) {
+            const int vk = parseKeyName(val);
+            if (vk >= 0) kJump = vk;
+        } else if (!_stricmp(key, "key_punch")) {
+            const int vk = parseKeyName(val);
+            if (vk >= 0) kPunch = vk;
+        } else if (!_stricmp(key, "key_punch_alt")) {
+            const int vk = parseKeyName(val);
+            if (vk >= 0) kPunchAlt = vk;
+        } else if (!_stricmp(key, "key_crouch_sm64")) {
+            const int vk = parseKeyName(val);
+            if (vk >= 0) kCrouchSm64 = vk;
+        } else if (!_stricmp(key, "key_bowser")) {
+            const int vk = parseKeyName(val);
+            if (vk >= 0) kBowser = vk;
+        } else if (!_stricmp(key, "key_bowser_alt")) {
+            const int vk = parseKeyName(val);
+            if (vk >= 0) kBowserAlt = vk;
+        } else if (!_stricmp(key, "key_walk")) {
+            const int vk = parseKeyName(val);
+            if (vk >= 0) kWalk = vk;
+        } else if (!_stricmp(key, "key_blj")) {
+            const int vk = parseKeyName(val);
+            if (vk >= 0) kBlj = vk;
+        } else if (!_stricmp(key, "key_weapon")) {
+            const int vk = parseKeyName(val);
+            if (vk >= 0) kWeapon = vk;
+        } else if (!_stricmp(key, "key_aim")) {
+            const int vk = parseKeyName(val);
+            if (vk >= 0) kAim = vk;
+        } else if (!_stricmp(key, "key_enter")) {
+            const int vk = parseKeyName(val);
+            if (vk >= 0) kEnter = vk;
+        } else if (!_stricmp(key, "key_cover")) {
+            const int vk = parseKeyName(val);
+            if (vk >= -1) kCover = vk;
+        } else if (!_stricmp(key, "key_crouch_gta")) {
+            const int vk = parseKeyName(val);
+            if (vk >= 0) kCrouchGta = vk;
+        } else if (!_stricmp(key, "key_cam_reset")) {
+            const int vk = parseKeyName(val);
+            if (vk >= 0) kCamReset = vk;
         }
     }
     std::fclose(f);
@@ -256,7 +387,23 @@ void TuneConfig::reloadIfChanged(const std::wstring& dataDir) {
         (as != autoStart.exchange(as)) |
         (chm != charMode.exchange(chm)) |
         (duo != duoMode.exchange(duo)) |
-        (mp != multiPass.exchange(mp));
+        (mp != multiPass.exchange(mp)) |
+        (kbl != kbLayout.exchange(kbl)) |
+        (kToggle != keyToggle.exchange(kToggle)) |
+        (kJump != keyJump.exchange(kJump)) |
+        (kPunch != keyPunch.exchange(kPunch)) |
+        (kPunchAlt != keyPunchAlt.exchange(kPunchAlt)) |
+        (kCrouchSm64 != keyCrouchSm64.exchange(kCrouchSm64)) |
+        (kBowser != keyBowser.exchange(kBowser)) |
+        (kBowserAlt != keyBowserAlt.exchange(kBowserAlt)) |
+        (kWalk != keyWalk.exchange(kWalk)) |
+        (kBlj != keyBlj.exchange(kBlj)) |
+        (kWeapon != keyWeapon.exchange(kWeapon)) |
+        (kAim != keyAim.exchange(kAim)) |
+        (kEnter != keyEnter.exchange(kEnter)) |
+        (kCover != keyCover.exchange(kCover)) |
+        (kCrouchGta != keyCrouchGta.exchange(kCrouchGta)) |
+        (kCamReset != keyCamReset.exchange(kCamReset));
 
     if (std::fabs(cb - camBias.exchange(cb)) > 0.001f) chg = true;
     if (std::fabs(cd - camDist.exchange(cd)) > 0.01f) chg = true;
@@ -279,8 +426,8 @@ void TuneConfig::reloadIfChanged(const std::wstring& dataDir) {
     if (std::fabs(vol - audioVol.exchange(vol)) > 0.005f) chg = true;
 
     if (chg) {
-        logf("tune.cfg applied mv=%d gb=%d dp=%d sh=%d mp=%d rig=%d(s=%.2f ws=%.2f wz=%.2f wf=%.2f wl=%.2f wos=%.2f) cam=%d(d=%.2f h=%.2f aim=%.2f/%.2f/%.2f) char=%d duo=%d vc=%d auto=%d vol=%.2f",
-             mv, gb, dp, sh, mp, rm, rs, ws, wz, wf, wl, wos, cm, cd, ch, cad, cah, car, chm, duo, vc, as, vol);
+        logf("tune.cfg applied mv=%d gb=%d dp=%d sh=%d mp=%d rig=%d(s=%.2f ws=%.2f wz=%.2f wf=%.2f wl=%.2f wos=%.2f) cam=%d(d=%.2f h=%.2f aim=%.2f/%.2f/%.2f) char=%d duo=%d vc=%d auto=%d vol=%.2f kb=%d",
+             mv, gb, dp, sh, mp, rm, rs, ws, wz, wf, wl, wos, cm, cd, ch, cad, cah, car, chm, duo, vc, as, vol, kbl);
     }
 }
 

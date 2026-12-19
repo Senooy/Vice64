@@ -85,30 +85,31 @@
 
 ## Controls Guide
 
-DualSense (USB & Bluetooth) and Xbox/XInput controllers work out of the box with zero configuration.
+DualSense (USB & Bluetooth), Xbox/XInput controllers, and **PC Keyboard & Mouse** (auto-adapting to **QWERTY**, **AZERTY**, and **QWERTZ** via Windows physical scan codes — every key is also live-rebindable in `tune.cfg`) work out of the box with zero setup.
 
-| Action | DualSense (PS5) | Xbox / XInput | Keyboard |
+| Action | DualSense (PS5) | Xbox / XInput | Keyboard & Mouse *(Auto QWERTY / AZERTY)* |
 | :--- | :--- | :--- | :--- |
 | **Toggle Vice64 On / Off** | Hold **R3** + **D-Pad Left** | Hold **RS** + **D-Pad Left** | **`F3`** |
-| **Move** | Left Stick | Left Stick | `W A S D` / `Z Q S D` |
-| **Camera** | Right Stick | Right Stick | Mouse |
-| **Jump (Double / Triple) & Swim** | **Cross (✕)** | **A** | `Space` |
-| **Punch / Kick / Dive** | **Square (□)** | **X** | `J` |
-| **SM64 Crouch / Long Jump / Ground Pound / BLJ** | **R1** | **RB** | `Left Ctrl` |
-| **Bowser-Spin Grab & Throw** *(unarmed)* | **R2** + rotate **Left Stick** | **RT** + rotate **Left Stick** | `Left Click` + spin |
-| **Instant BLJ Turbo** *(speedrun test)* | **L3** | **LS** | `B` |
-| **Draw / Holster Weapon (Instant)** | Tap **L1** *(hold for wheel)* | Tap **LB** *(hold for wheel)* | `Tab` |
-| **Aim / NPC Social Lock-On (Greet, Antagonize)** | **L2** | **LT** | `Right Click` |
-| **Enter Vehicle / Loot / Interact / Safes** | **Triangle (△)** | **Y** | `F` / `E` |
-| **Native GTA VI Crouch** *(armed only)* | **Circle (○)** | **B** | `C` |
-| **Take Wall Cover** | **Circle (○)** | **B** | `E` |
-| **Recenter Camera Behind Mario** | **R3** *(short tap)* | **RS** *(short tap)* | `R` |
+| **Move** | Left Stick | Left Stick | **`W A S D`** *(QWERTY)* / **`Z Q S D`** *(AZERTY)* |
+| **Slow Walk / Tiptoe (SM64)** | Tilt Left Stick gently | Tilt Left Stick gently | Hold **`Left Alt`** + Move |
+| **Camera** | Right Stick | Right Stick | **Mouse** |
+| **Jump (Double / Triple) & Swim** | **Cross (✕)** | **A** | **`Space`** |
+| **Punch / Kick / Dive (SM64)** | **Square (□)** | **X** | **`Left Click`** *(or **`J`**)* |
+| **SM64 Crouch / Long Jump / Ground Pound / BLJ** | **R1** | **RB** | **`Left Ctrl`** |
+| **Bowser-Spin Grab & Throw** *(unarmed)* | **R2** + spin **Left Stick** | **RT** + spin **Left Stick** | **`G`** *(or **`Middle Click`**)* + swipe **Mouse** / spin **`WASD`** |
+| **Instant BLJ Turbo** *(speedrun test)* | **L3** | **LS** | **`B`** |
+| **Draw / Holster Weapon (Instant)** | Tap **L1** *(hold for wheel)* | Tap **LB** *(hold for wheel)* | **`Tab`** |
+| **Aim / NPC Social Lock-On (Greet, Antagonize)** | **L2** | **LT** | **`Right Click`** |
+| **Enter Vehicle / Loot / Interact / Safes** | **Triangle (△)** | **Y** | **`F`** *(+ **`E`** context interact)* |
+| **Take Wall Cover** | **Circle (○)** | **B** | **`Q`** *(QWERTY)* / **`A`** *(AZERTY)* |
+| **Native GTA VI Crouch** *(armed only)* | **Circle (○)** | **B** | **`C`** |
+| **Recenter Camera Behind Mario** | **R3** *(short tap)* | **RS** *(short tap)* | **`R`** |
 
-### How Bowser-Spin Grab & Throw Works (`R2` / `RT`)
+### How Bowser-Spin Grab & Throw Works (`R2` / `RT` / `G`)
 1. Walk up to any **NPC**, **vehicle**, or movable prop while unarmed in Mario mode.
-2. **Hold `R2`/`RT`** *(or quick-tap `R2`/`RT`)* to grab them.
-3. **Spin the Left Stick in circles** to build angular momentum — Mario spins faster and plays the classic SM64 spin audio!
-4. **Release `R2`/`RT`** *(or tap `R2`/`Square` if you used quick-tap)* to launch them at full speed based on your spin rate. Press **`Cross`/`A`** to gently drop them instead.
+2. **Hold `R2`/`RT`/`G`** *(or quick-tap **`G`** / **`Middle Click`**)* to grab them.
+3. **Spin the Left Stick in circles** *(controller)* — or **whip your Mouse left/right**, hold **`A`/`D`**, or circle **`WASD`/`ZQSD`** *(PC)* — to build angular momentum!
+4. **Release `R2`/`RT`/`G`** *(or press **`Left Click`** / **`Square`** in tap mode)* to launch them at full speed based on your spin rate. Press **`Cross`/`A`/`Space`** to gently drop them instead.
 
 ---
 
@@ -130,6 +131,8 @@ Edit `<VODKA>\plugins\Vice64\tune.cfg` **while the game is running** — Vice64 
 | `multipass` | `off` \| `on` | `off` | `off` = single G-buffer draw/frame (recommended; zero duplication) |
 | `rig` | `auto` \| `always` \| `off` | `auto` | `auto`: SM64 on foot/water, 15-part rig for weapons, cars & cutscenes |
 | `veh_ik` / `veh_lag` / `veh_scale` | `on`/`off`, float | `on` / `1.00` / `0.86` | Steering-wheel IK, speed camera compensation, vehicle model scale |
+| `kb_layout` | `auto` \| `qwerty` \| `azerty` | `auto` | Physical scan-code layout (`auto` = `WASD` on QWERTY, `ZQSD` on AZERTY) |
+| `key_*` | Key/Mouse names | See `tune.cfg` | Rebind any key live (`key_jump`, `key_punch`, `key_bowser`, `key_crouch_sm64`, `key_walk`, `key_cover`, `key_toggle`, `LMB`, `RMB`, `MMB`, `MOUSE4`, `NONE`, …) |
 
 ---
 
@@ -319,10 +322,10 @@ Pull requests are very welcome! Whether you want to fix an edge case, add custom
 6. **Open a Pull Request** describing what changed, why, and how you tested it (both offline `test-native.exe` and in-game on VODKA 0.7.7+ if applicable).
 
 ### Great Ideas for Contributions
-- Configurable keyboard bindings in `tune.cfg` (full QWERTY / AZERTY / custom remapping).
 - Additional N64 characters or hats extracted at runtime from the US SM64 ROM (e.g., Wing Cap, Metal Cap, Vanish Cap shaders in the G-buffer!).
 - Extra N64-styled melee/heavy weapon meshes or custom vehicle horn SFX.
 - Dynamic camera framing during Bowser-Spin throws and smoother transition blending.
+- In-game ImGui / overlay tuning menu on top of `tune.cfg`.
 
 ---
 

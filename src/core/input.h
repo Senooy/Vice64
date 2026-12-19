@@ -20,10 +20,12 @@ struct InputPoller {
     int crouchBtn = 0;
     int bljBtn = 0;
     bool toggle = false;
+    bool usingKeyboard = false;
 
     void poll();
     void clear();
     static bool keyDown(int vk);
+    static int scanCodeToVk(uint32_t scanCode);
 
 private:
     struct PadSlot {

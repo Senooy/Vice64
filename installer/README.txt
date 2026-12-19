@@ -33,31 +33,34 @@
      Press the same shortcut again at any time to switch back to the default ped.
 
 --------------------------------------------------------------------------------
-  CONTROLS (DUALSENSE / XBOX / KEYBOARD)
+  CONTROLS (DUALSENSE / XBOX / KEYBOARD & MOUSE - AUTO QWERTY & AZERTY)
 --------------------------------------------------------------------------------
 
-  Action                          | DualSense           | Xbox               | Keyboard
-  --------------------------------+---------------------+--------------------+--------------------
+  Action                          | DualSense           | Xbox               | Keyboard & Mouse
+  --------------------------------+---------------------+--------------------+------------------------
   Toggle Vice64 On / Off          | Hold R3 + D-Pad Left| Hold RS + D-Pad L  | F3
-  Move                            | Left Stick          | Left Stick         | W A S D / Z Q S D
+  Move                            | Left Stick          | Left Stick         | WASD (QWERTY) / ZQSD (AZERTY)
+  Slow Walk / Tiptoe (SM64)       | Tilt Left Stick     | Tilt Left Stick    | Hold Left Alt + Move
   Camera                          | Right Stick         | Right Stick        | Mouse
   Jump (Double / Triple / Swim)   | Cross (X)           | A                  | Space
-  Punch / Kick / Dive             | Square              | X                  | J
+  Punch / Kick / Dive (SM64)      | Square              | X                  | Left Click (or J)
   SM64 Crouch / Long Jump /       | R1                  | RB                 | Left Ctrl
     Ground Pound / BLJ            |                     |                    |
-  Bowser-Spin Grab & Throw (SM64) | Hold/Tap R2 + spin  | Hold/Tap RT + spin | Left Click + spin
-    (NPCs with live ragdoll &     | Left Stick; release | Left Stick; release| (Cross/Space drops)
-     vehicles!)                   | R2 or Square to toss| RT or X to toss    |
+  Bowser-Spin Grab & Throw (SM64) | Hold/Tap R2 + spin  | Hold/Tap RT + spin | Hold/Tap G (or MMB) +
+    (NPCs with live ragdoll &     | Left Stick; release | Left Stick; release| Mouse swipe / WASD;
+     vehicles!)                   | R2 or Square to toss| RT or X to toss    | release G / LMB to toss
   Instant BLJ Turbo Test          | L3                  | LS                 | B
   Draw / Holster Weapon (instant) | Tap L1 (or hold)    | Tap LB (or hold)   | Tab
   Aim / NPC Social Lock-On        | L2                  | LT                 | Right Click
-  Enter Vehicle / Loot / Interact | Triangle            | Y                  | F / E
+  Enter Vehicle / Loot / Interact | Triangle            | Y                  | F (+ E context)
+  Take Wall Cover                 | Circle (O)          | B                  | Q (QWERTY) / A (AZERTY)
   Native GTA VI Crouch (armed)    | Circle (O)          | B                  | C
-  Wall Cover                      | Circle (O)          | B                  | E
-  Recenter Camera                 | R3 (short tap)      | RS (short tap)     | R
+  Recenter Camera Behind Mario    | R3 (short tap)      | RS (short tap)     | R
 
-  Note: DualSense (USB & Bluetooth) and Xbox/XInput controllers work out of the
-  box with zero configuration.
+  Note: Keyboard layout auto-adapts to QWERTY, AZERTY, and QWERTZ via Windows
+  physical scan codes (kb_layout=auto). Every keyboard & mouse key can be
+  rebound live in plugins\Vice64\tune.cfg (key_jump, key_punch, key_bowser, ...).
+  DualSense (USB & Bluetooth) and Xbox/XInput controllers work out of the box.
 
 --------------------------------------------------------------------------------
   SIMULTANEOUS MARIO + PRINCESS PEACH DUO (N64 1996)

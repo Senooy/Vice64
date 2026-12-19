@@ -16,6 +16,7 @@
 
 #include "audio/audio_engine.h"
 #include "core/config.h"
+#include "core/input.h"
 #include "core/log.h"
 #include "core/math.h"
 #include "render/d3d12_hook.h"
@@ -469,6 +470,20 @@ int wmain(int argc, wchar_t** argv) {
                     }
                     printf("0.8.16 Duo Mario+Peach OK: duoTris=%u revTris=%u shuffleBag=9/9 unique peachMute=OK\n",
                            duoTris, revTris);
+
+                    // Verify keyboard binding parser & physical scan-code mapping
+                    if (v64::parseKeyName("F3") != VK_F3) return 82;
+                    if (v64::parseKeyName("SPACE") != VK_SPACE) return 82;
+                    if (v64::parseKeyName("LMB") != VK_LBUTTON || v64::parseKeyName("mouse1") != VK_LBUTTON) return 82;
+                    if (v64::parseKeyName("RMB") != VK_RBUTTON || v64::parseKeyName("MMB") != VK_MBUTTON) return 82;
+                    if (v64::parseKeyName("LCTRL") != VK_LCONTROL || v64::parseKeyName("LALT") != VK_LMENU) return 82;
+                    if (v64::parseKeyName("g") != 'G' || v64::parseKeyName("AUTO") != -1 || v64::parseKeyName("NONE") != 0) return 82;
+                    if (v64::parseKeyName("not_a_key") != -2) return 82;
+                    if (v64::InputPoller::scanCodeToVk(0x11) <= 0 || v64::InputPoller::scanCodeToVk(0x1E) <= 0) return 83;
+                    printf("0.9.0 Keyboard/Mouse bindings OK: parseKeyName=OK scanCodes=(fwd=0x%X left=0x%X cov=0x%X)\n",
+                           v64::InputPoller::scanCodeToVk(0x11),
+                           v64::InputPoller::scanCodeToVk(0x1E),
+                           v64::InputPoller::scanCodeToVk(0x10));
                 }
             }
         }
